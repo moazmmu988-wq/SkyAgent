@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SkyAgent</string>
+    <string name="a11y_desc">Reads the screen and taps or types for you, only while a goal you started is running. Everything stays on this phone.</string>
+    <string name="model_title">Local model</string>
+    <string name="import_model">Import .task or .bin model</string>
+    <string name="load_saved">Load saved model</string>
+    <string name="permissions_title">Permissions</string>
+    <string name="perm_accessibility">Accessibility service</string>
+    <string name="perm_overlay">Display over other apps</string>
+    <string name="perm_notifications">Notifications</string>
+    <string name="start_overlay">Start floating control</string>
+    <string name="overlay_running">SkyAgent control is on screen</string>
+    <string name="goal_hint">What should I do?</string>
+    <string name="run">Run</string>
+    <string name="stop">STOP</string>
+    <string name="close">Close</string>
+    <string name="allow">Allow</string>
+    <string name="deny">Deny</string>
+    <string name="confirm">Sensitive action. Allow %1$s?</string>
+</resources>
