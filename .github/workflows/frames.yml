@@ -39,11 +39,12 @@ jobs:
             adb shell settings put secure accessibility_enabled 1
             adb shell mkdir -p /sdcard/Download
             adb shell 'echo placeholder > /sdcard/Download/gemma3-1b-it-int4.task'
-            adb shell am instrument -w -e class com.skyagent.FramesTest com.skyagent.test/androidx.test.runner.AndroidJUnitRunner || true
+            adb shell am instrument -w -e class com.skyagent.FramesTest com.skyagent.test/androidx.test.runner.AndroidJUnitRunner
             rm -rf frames && mkdir -p frames
             adb pull /sdcard/Android/data/com.skyagent/files/frames frames
             ls -l frames
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: frames
           path: frames/**/*.png

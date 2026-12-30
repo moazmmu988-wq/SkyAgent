@@ -20,6 +20,9 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/skyagent.jks"
+      # Nothing is published unless this passes.
+      - name: Test and lint
+        run: gradle testDebugUnitTest lintDebug
       - name: Build signed APK
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/skyagent.jks
@@ -27,6 +30,8 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease
+      # The "latest" release is created once and its asset is replaced in place,
+      # so the download link never 404s and the tag never moves.
       - name: Publish APK as release "latest"
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,5 +40,5 @@ jobs:
           ls -l skyagent.apk
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | tail -1)
           [ -n "$BT" ] && "$BT/apksigner" verify --print-certs skyagent.apk | head -4 || true
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest skyagent.apk --target "$GITHUB_SHA" --title latest --notes "Signed build of $GITHUB_SHA"
+          gh release view latest >/dev/null 2>&1 || gh release create latest --target "$GITHUB_SHA" --title latest --notes "Signed build"
+          gh release upload latest skyagent.apk --clobber
