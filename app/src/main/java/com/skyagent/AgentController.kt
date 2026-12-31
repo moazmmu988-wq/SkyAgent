@@ -181,10 +181,11 @@ object AgentController {
             )
 
             say("Step $step: thinking…")
-            val scores = withContext(Dispatchers.Default) {
+            val raw = withContext(Dispatchers.Default) {
                 engine.score(prompt, candidates.map { it.text })
             }
-            if (!ScoreCheck.usable(scores, candidates.size)) {
+            val scores = raw?.takeIf { ScoreCheck.usable(it, candidates.size) }
+            if (scores == null) {
                 // The engine refused the prompt. Saying "not sure" here would be a lie: it never
                 // read the screen, and a 1/N confidence is not a decision.
                 say("I couldn't read this screen. Stopping", speak = true)
