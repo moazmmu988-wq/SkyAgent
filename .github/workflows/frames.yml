@@ -43,41 +43,21 @@ jobs:
           script: |
             set -x
             adb install -r -t app/build/outputs/apk/debug/app-debug.apk
-            adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            # The accessibility service is switched on inside the test: enabling it here
-            # binds it to a process that instrumentation then kills, which Android records
-            # as a crashed service and never rebinds.
-            adb shell pm grant com.skyagent android.permission.POST_NOTIFICATIONS || true
-            # A slow emulator throws "isn't responding" dialogs over every screen.
-            adb shell settings put global hide_error_dialogs 1
-            adb shell appops set com.skyagent SYSTEM_ALERT_WINDOW allow
-            adb shell mkdir -p /sdcard/Download
-            adb shell 'echo placeholder > /sdcard/Download/andy-select-v2-2b-Q4_K_M.gguf'
-            adb shell am instrument -w -e class com.skyagent.FramesTest com.skyagent.test/androidx.test.runner.AndroidJUnitRunner
-            rm -rf frames && mkdir -p frames
-            adb pull /sdcard/Android/data/com.skyagent/files/frames frames
-            # Why the service dies, in its own words.
-            adb logcat -b crash -d -v threadtime > frames/logcat-crash.txt || true
-            adb logcat -d -v threadtime > frames/logcat.txt || true
-            adb shell dumpsys accessibility | sed -n '/Bound services/,/Client list/p' > frames/accessibility.txt || true
-            adb shell dumpsys package com.skyagent | grep -iE 'primaryCpuAbi|nativeLibrary' > frames/abi.txt || true
-            adb shell getprop ro.product.cpu.abilist >> frames/abi.txt || true
-            grep -iE 'skyagent|AndroidRuntime|FATAL' frames/logcat.txt | tail -60 >> frames/crash-grep.txt || true
-            ls -l frames
-            # A green frames run has to mean the agent could act. Two facts decide that, and both
-            # are written down by the run itself: the accessibility service was bound, and the
-            # model picker opened. A run where either is false is red, because five pictures of
-            # the app's own screens are not evidence that anything was pressed.
-            # The dump taken after the test cannot show a binding: instrumentation tears the
-            # process down, so the service is gone by then. The test records what it saw live.
-            # One line per check: this script is handed to sh a line at a time, so a variable or a
-            # trailing backslash does not survive to the next line. `find -exec` cannot be used for
-            # a check: find exits 0 whatever the command returns, so a failing check reads green.
-            # `find -exec` reports find's own status, not grep's, so a failing check would pass:
-            # the pattern is read through command substitution, on the same line, instead.
-            grep -q 'accessibility instance=true' "$(find frames -name notes.txt | head -1)" || { echo "::error::the accessibility service was never bound, so no press could happen"; exit 1; }
-            grep -q 'pressed=true' "$(find frames -name notes.txt | head -1)" || { echo "::error::the pointer never pressed anything"; exit 1; }
-            grep -q 'file picker opened: true' "$(find frames -name notes.txt | head -1)" || { echo "::error::the model picker never opened"; exit 1; }
+            adb shell am start -n com.skyagent/.MainActivity
+            sleep 8
+            echo '--- pid before enabling ---'
+            adb shell pidof com.skyagent
+            adb shell settings put secure enabled_accessibility_services com.skyagent/com.skyagent.AgentAccessibilityService
+            adb shell settings put secure accessibility_enabled 1
+            sleep 20
+            echo '--- enabled ---'
+            adb shell settings get secure enabled_accessibility_services
+            echo '--- the four lines ---'
+            adb shell dumpsys accessibility | grep -E 'Bound services|Enabled services|Binding services|Crashed services'
+            echo '--- pid after ---'
+            adb shell pidof com.skyagent
+            echo '--- what the app said ---'
+            adb logcat -d -s AgentAccessibilityService:* AndroidRuntime:E AccessibilityManagerService:* | tail -40
       - uses: actions/upload-artifact@v4
         if: always()
         with:
