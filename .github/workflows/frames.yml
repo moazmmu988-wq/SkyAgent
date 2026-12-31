@@ -48,6 +48,9 @@ jobs:
             # A slow emulator throws "isn't responding" dialogs over every screen.
             adb shell settings put global hide_error_dialogs 1
             adb shell appops set com.skyagent SYSTEM_ALERT_WINDOW allow
+            # A freshly installed package is stopped, and a stopped package cannot be bound.
+            adb shell am start -n com.skyagent/.MainActivity || true
+            sleep 6
             adb shell settings put secure enabled_accessibility_services com.skyagent/com.skyagent.AgentAccessibilityService
             adb shell settings put secure accessibility_enabled 1
             adb shell dumpsys accessibility | grep -iE 'enabled services|Bound services' | head -5 || true
