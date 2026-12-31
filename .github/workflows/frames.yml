@@ -94,7 +94,7 @@ jobs:
             adb exec-out screencap -p > frames/07-eighteen-seconds.png
             adb shell dumpsys accessibility | grep -E 'Bound services|Crashed services' > frames/bound-after.txt
             adb logcat -d -v threadtime > frames/logcat.txt
-            ls -l shots
+            ls -l frames
       - uses: actions/upload-artifact@v4
         if: always()
         with:
