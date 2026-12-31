@@ -139,6 +139,12 @@ class FramesTest {
         pause(1200)
         shot("05-overlay.png")
 
+        // Probe: bring the app itself back to the front before waiting for the bind. A user
+        // switches the service on from Settings and then opens the app; if the bind only
+        // completes once the app is in front, the harness has been testing a state nobody has.
+        device.executeShellCommand("am start -n com.skyagent/.MainActivity")
+        pause(3000)
+
         // The pointer: does the service bind, draw over another app, and press?
         var service = AgentAccessibilityService.instance
         var waited = 0L
