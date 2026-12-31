@@ -70,31 +70,35 @@ jobs:
             adb shell input swipe 540 1900 540 700 300
             adb shell input swipe 540 1900 540 700 300
             sleep 2
-            adb exec-out screencap -p > frames/02-before-start.png
             timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null && cp u.xml frames/ui-start.xml || true
             adb shell input tap $(sed -n 's/.*text="Start floating control"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: Start floating control"
             sleep 8
-            adb exec-out screencap -p > frames/03-panel-in-app.png
-            adb shell dumpsys window windows > frames/win-in-app.txt
+            adb exec-out screencap -p > frames/02-panel-in-app.png
             adb shell input keyevent KEYCODE_HOME
             sleep 5
-            adb exec-out screencap -p > frames/04-panel-over-home.png
+            adb exec-out screencap -p > frames/03-panel-over-home.png
             adb shell dumpsys window windows > frames/win-over-home.txt
-            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > frames/focus-home.txt
+            adb shell am start -a android.intent.action.VIEW -d 'https://example.com' >/dev/null || true
+            sleep 8
+            adb exec-out screencap -p > frames/04-browser.png
+            adb shell am start -n com.google.android.contacts/.activities.PeopleActivity 2>/dev/null || adb shell am start -a android.intent.action.MAIN -c android.intent.category.APP_CONTACTS
+            sleep 6
+            adb exec-out screencap -p > frames/05-panel-over-contacts.png
+            adb shell dumpsys window windows > frames/win-over-contacts.txt
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > frames/focus-contacts.txt
             adb shell input tap 540 340
             sleep 2
             adb shell input text 'open display settings'
             sleep 2
-            adb exec-out screencap -p > frames/05-goal-typed-over-home.png
+            adb exec-out screencap -p > frames/06-goal-typed.png
             adb shell input tap 378 452
             sleep 3
-            adb exec-out screencap -p > frames/06-run-over-home-3s.png
+            adb exec-out screencap -p > frames/07-run-3s.png
             sleep 7
-            adb exec-out screencap -p > frames/07-run-over-home-10s.png
+            adb exec-out screencap -p > frames/08-run-10s.png
+            sleep 10
+            adb exec-out screencap -p > frames/09-run-20s.png
             adb shell dumpsys window windows > frames/win-after-run.txt
-            adb shell am start -n com.skyagent/.MainActivity
-            sleep 6
-            adb exec-out screencap -p > frames/08-back-in-app.png
             adb logcat -d -v threadtime > frames/logcat.txt
             ls -l frames
       - uses: actions/upload-artifact@v4
