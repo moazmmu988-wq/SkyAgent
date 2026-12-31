@@ -32,7 +32,17 @@ class FramesTest {
 
     private fun pause(ms: Long) = SystemClock.sleep(ms)
 
+    /** A slow emulator likes to throw "isn't responding" dialogs over everything. */
+    private fun clearDialogs() {
+        repeat(3) {
+            val wait = device.findObject(By.text("Wait")) ?: return
+            wait.click()
+            pause(1000)
+        }
+    }
+
     private fun shot(name: String) {
+        clearDialogs()
         var bmp: Bitmap? = null
         for (i in 0 until 6) {
             bmp = instr.uiAutomation.takeScreenshot()
@@ -49,7 +59,7 @@ class FramesTest {
             val node = device.wait(Until.findObject(By.textContains(t)), 4000)
             if (node != null) {
                 node.click()
-                pause(1500)
+                pause(2000)
                 return true
             }
         }
@@ -61,11 +71,12 @@ class FramesTest {
     fun photographInterface() {
         println("FRAME device ${device.productName} api ${android.os.Build.VERSION.SDK_INT}")
         val scenario = ActivityScenario.launch(MainActivity::class.java)
-        pause(3500)
+        pause(4000)
+        clearDialogs()
         shot("01-home.png")
 
         // The model import button opens the system file picker.
-        if (tapText("Import a .gguf")) {
+        if (tapText("Import .task", "Import a .gguf", "Import")) {
             pause(2500)
             shot("02-model-import.png")
             device.pressBack()
@@ -78,6 +89,7 @@ class FramesTest {
         // The system accessibility page where the service is switched on.
         device.executeShellCommand("am start -a android.settings.ACCESSIBILITY_SETTINGS")
         pause(3500)
+        clearDialogs()
         if (!tapText("SkyAgent")) {
             tapText("Downloaded apps", "Installed apps", "Downloaded services")
             tapText("SkyAgent")
@@ -87,36 +99,49 @@ class FramesTest {
         device.pressBack(); pause(1000)
         device.pressBack(); pause(1500)
 
-        // The floating control panel, over another app.
+        // The floating control panel, over another app. Started from the activity so the
+        // app is genuinely in the foreground and the foreground service is allowed to start.
         val started = runCatching {
-            target.startForegroundService(Intent(target, OverlayService::class.java))
-        }.onFailure { println("FRAME overlay service failed: $it") }.isSuccess
+            scenario.onActivity { it.startForegroundService(Intent(it, OverlayService::class.java)) }
+        }.onFailure { println("FRAME overlay start failed: $it") }.isSuccess
         pause(2500)
         device.executeShellCommand("am start -a android.settings.SETTINGS")
         pause(3500)
-        runCatching { device.findObject(By.clazz("android.widget.EditText"))?.text = "افتح الساعة" }
-            .onFailure { println("FRAME goal text failed: $it") }
-        pause(1000)
+        clearDialogs()
+        runCatching {
+            device.findObject(By.pkg("com.skyagent").clazz("android.widget.EditText"))
+                ?.text = "افتح الساعة"
+        }.onFailure { println("FRAME goal text failed: $it") }
+        pause(1200)
         shot("05-overlay.png")
+        println("FRAME overlay service started=$started")
 
         // The pointer the agent draws over the app it is working in.
-        val service = AgentAccessibilityService.instance
+        var service = AgentAccessibilityService.instance
+        var waited = 0L
+        while (service == null && waited < 20000) {
+            pause(1000)
+            waited += 1000
+            service = AgentAccessibilityService.instance
+        }
         if (service == null) {
-            println("FRAME accessibility service is not connected")
+            println("FRAME accessibility service never connected")
+            println("FRAME enabled=" + device.executeShellCommand("settings get secure enabled_accessibility_services"))
+            println("FRAME dumpsys=" + device.executeShellCommand("dumpsys accessibility").take(3000))
         } else {
             runBlocking {
-                withContext(Dispatchers.Main) { service.elements() }
-                withContext(Dispatchers.Main) { service.point(1) }
+                withContext(Dispatchers.Main) { service!!.readScreen(1500) }
+                withContext(Dispatchers.Main) { service!!.point(0) }
             }
             pause(400)
             shot("06-cursor.png")
-            val tap = CoroutineScope(Dispatchers.Main).launch { service.tapEffect() }
+            val live = service!!
+            val tap = CoroutineScope(Dispatchers.Main).launch { live.tapEffect() }
             pause(100)
             shot("07-cursor-tap.png")
             runBlocking { tap.join() }
-            runBlocking { withContext(Dispatchers.Main) { service.hideCursor() } }
+            runBlocking { withContext(Dispatchers.Main) { live.hideCursor() } }
         }
-        println("FRAME overlay started=$started")
         scenario.close()
     }
 }
