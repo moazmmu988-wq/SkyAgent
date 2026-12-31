@@ -71,7 +71,8 @@ jobs:
             # The dump taken after the test cannot show a binding: instrumentation tears the
             # process down, so the service is gone by then. The test records what it saw live.
             # One line per check: this script is handed to sh a line at a time, so a variable or a
-            # trailing backslash does not survive to the next line.
+            # trailing backslash does not survive to the next line. `find -exec` cannot be used for
+            # a check: find exits 0 whatever the command returns, so a failing check reads green.
             # `find -exec` reports find's own status, not grep's, so a failing check would pass:
             # the pattern is read through command substitution, on the same line, instead.
             grep -q 'accessibility instance=true' "$(find frames -name notes.txt | head -1)" || { echo "::error::the accessibility service was never bound, so no press could happen"; exit 1; }
