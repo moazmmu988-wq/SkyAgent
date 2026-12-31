@@ -13,6 +13,14 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.10.2' }
+      - name: Android NDK
+        run: |
+          set -e
+          SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          if [ ! -d "$SDK/ndk/27.2.12479018" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" > /dev/null
+          fi
+          ls "$SDK/ndk"
       # The runner image ships the emulator without libpulse, and qemu refuses to load without it.
       - name: Install emulator dependencies
         run: sudo apt-get update -y && sudo apt-get install -y libpulse0 libxcb-cursor0
@@ -37,11 +45,14 @@ jobs:
             adb install -r -t app/build/outputs/apk/debug/app-debug.apk
             adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell pm grant com.skyagent android.permission.POST_NOTIFICATIONS || true
+            # A slow emulator throws "isn't responding" dialogs over every screen.
+            adb shell settings put global hide_error_dialogs 1
             adb shell appops set com.skyagent SYSTEM_ALERT_WINDOW allow
             adb shell settings put secure enabled_accessibility_services com.skyagent/com.skyagent.AgentAccessibilityService
             adb shell settings put secure accessibility_enabled 1
+            adb shell dumpsys accessibility | grep -iE 'enabled services|Bound services' | head -5 || true
             adb shell mkdir -p /sdcard/Download
-            adb shell 'echo placeholder > /sdcard/Download/gemma3-1b-it-int4.task'
+            adb shell 'echo placeholder > /sdcard/Download/andy-select-v2-2b-Q4_K_M.gguf'
             adb shell am instrument -w -e class com.skyagent.FramesTest com.skyagent.test/androidx.test.runner.AndroidJUnitRunner
             rm -rf frames && mkdir -p frames
             adb pull /sdcard/Android/data/com.skyagent/files/frames frames
