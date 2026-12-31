@@ -67,7 +67,16 @@ object AgentController {
             job = scope.launch {
                 try {
                     val service = AgentAccessibilityService.instance ?: error("Accessibility service is off")
-                    val id = service.findId(needle)
+                    var id = service.findId(needle)
+                    var tries = 0
+                    // A row can be below the fold; the probe scrolls for it rather than guess where.
+                    while (id == null && tries < 4) {
+                        service.scroll(down = true)
+                        delay(900)
+                        id = service.findId(needle)
+                        tries += 1
+                        probe("$mode: scrolled ${tries}x looking for \"$needle\"")
+                    }
                     if (id == null) {
                         probe("$mode: nothing on screen says \"$needle\"; I see: " + service.screenLines())
                         return@launch
