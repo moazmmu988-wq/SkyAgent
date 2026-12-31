@@ -33,11 +33,11 @@ jobs:
         run: gradle assembleDebug assembleDebugAndroidTest -Pabis=x86_64
       - name: Fetch the small model the emulator can hold
         run: |
-          curl -L --fail --retry 2 -o hammer.gguf "https://huggingface.co/MaayanYosef/Hammer2.1-0.5b-Q4_K_M-GGUF/resolve/main/hammer2.1-0.5b-q4_k_m.gguf"
-          ls -l hammer.gguf
-          sha256sum hammer.gguf
+          curl -L --fail --retry 2 -o andy.gguf "https://huggingface.co/mradermacher/andy-select-2b-GGUF/resolve/main/andy-select-2b.Q4_K_M.gguf"
+          ls -l andy.gguf
+          sha256sum andy.gguf
       - name: Run on the emulator and photograph the interface
-        timeout-minutes: 18
+        timeout-minutes: 50
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -45,7 +45,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: false
-          emulator-options: -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect
+          emulator-options: -no-window -no-snapshot -no-boot-anim -no-audio -memory 4096 -gpu swiftshader_indirect
           script: |
             set -x
             adb install -r -t app/build/outputs/apk/debug/app-debug.apk
@@ -56,9 +56,9 @@ jobs:
             sleep 10
             rm -rf frames && mkdir -p frames
             adb shell dumpsys accessibility | grep -E 'Bound services|Crashed services' > frames/bound.txt
-            timeout 180 adb push hammer.gguf /data/local/tmp/hammer.gguf
+            timeout 180 adb push andy.gguf /data/local/tmp/andy.gguf
             adb shell run-as com.skyagent mkdir -p files/model
-            timeout 120 adb shell run-as com.skyagent cp /data/local/tmp/hammer.gguf files/model/hammer2.1-0.5b-q4_k_m.gguf
+            timeout 120 adb shell run-as com.skyagent cp /data/local/tmp/andy.gguf files/model/andy-select-2b-q4_k_m.gguf
             adb shell input swipe 540 1900 540 700 300
             adb shell input swipe 540 1900 540 700 300
             sleep 2
