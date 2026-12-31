@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SkyAgent</string>
-    <string name="a11y_desc">Reads the screen and taps or types for you, only while a goal you started is running. Everything stays on this phone.</string>
+    <string name="a11y_desc">Reads the screen and taps or types for you, only while a goal you started is running. The model runs on this phone.</string>
     <string name="model_title">Local model</string>
     <string name="import_model">Import a .gguf model file</string>
     <string name="load_saved">Load saved model</string>
@@ -12,10 +12,13 @@
     <string name="start_overlay">Start floating control</string>
     <string name="overlay_running">SkyAgent control is on screen</string>
     <string name="goal_hint">What should I do?</string>
+    <string name="mic">🎤</string>
+    <string name="perm_mic">Microphone (to speak the goal)</string>
     <string name="run">Run</string>
     <string name="stop">STOP</string>
     <string name="close">Close</string>
     <string name="allow">Allow</string>
     <string name="deny">Deny</string>
     <string name="confirm">Sensitive action. Allow %1$s?</string>
+    <string name="voice_notes">Speak the goal: tap the mic in the panel and say it in Arabic. If it is talking, tapping the mic stops it and takes your voice instead. A spoken yes never confirms a sensitive action — that still needs a tap on Allow. On-device Arabic recognition needs the phone\'s speech pack and is weaker on Egyptian dialect than on formal Arabic; when it misses, online recognition takes over, and that is the only other time the app uses the network.</string>
 </resources>

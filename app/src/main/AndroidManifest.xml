@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The goal can be spoken. Used only while the mic button is listening. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Used for one thing: downloading a model file the user asked for, from
          huggingface.co. The agent itself never talks to a network. -->
     <uses-permission android:name="android.permission.INTERNET" />

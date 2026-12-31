@@ -52,6 +52,7 @@ class OverlayService : Service() {
             .build()
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, 1, note, type)
+        Voice.start(this)
         show()
     }
 
@@ -77,7 +78,14 @@ class OverlayService : Service() {
             }
             false
         }
+        // The mic is the interrupt: tapping it stops whatever it is saying and
+        // takes his voice instead. Voice never answers a confirmation.
+        Voice.onHeard = { heard ->
+            goal.setText(heard)
+            goal.setSelection(goal.text.length)
+        }
         val controls = LinearLayout(ui).apply {
+            addView(button(R.string.mic) { typing(false); Voice.listen(this@OverlayService) })
             addView(button(R.string.run) { typing(false); AgentController.start(goal.text.toString()) })
             addView(button(R.string.stop) { AgentController.stop() })
             addView(button(R.string.close) { stopSelf() })
@@ -98,11 +106,25 @@ class OverlayService : Service() {
         panel = root
         wm.addView(root, params)
         scope.launch {
-            combine(AgentController.log, AgentController.pending) { log, ask -> log to ask }
-                .collect { (log, ask) ->
-                    status.text = if (ask == null) log else getString(R.string.confirm, ask)
-                    confirm.visibility = if (ask == null) View.GONE else View.VISIBLE
+            combine(
+                AgentController.log,
+                AgentController.pending,
+                Voice.heardBy,
+                Voice.listening,
+            ) { log, ask, heard, listeningNow ->
+                listOf(log, ask, heard, listeningNow)
+            }.collect { line ->
+                val ask = line[1] as String?
+                val heard = line[2] as String
+                val listeningNow = line[3] as Boolean
+                val head = when {
+                    ask != null -> getString(R.string.confirm, ask)
+                    listeningNow -> "Listening…"
+                    else -> line[0] as String
                 }
+                status.text = if (heard.isBlank()) head else "$head\n$heard"
+                confirm.visibility = if (ask == null) View.GONE else View.VISIBLE
+            }
         }
     }
 
@@ -114,6 +136,8 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        Voice.onHeard = null
+        Voice.shutdown()
         AgentController.stop()
         scope.cancel()
         panel?.let { wm.removeView(it) }

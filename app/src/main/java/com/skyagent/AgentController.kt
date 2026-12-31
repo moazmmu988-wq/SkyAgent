@@ -48,7 +48,7 @@ object AgentController {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                say("Error: ${e.message}")
+                say("Error: ${e.message}", speak = true)
             } finally {
                 AgentAccessibilityService.instance?.hideCursor()
             }
@@ -57,6 +57,8 @@ object AgentController {
 
     /** Kill switch: cancels the loop, so nothing else is executed. */
     fun stop() {
+        Voice.stopSpeaking()
+        Voice.stopListening()
         if (job?.isActive == true) say("Stopped")
         job?.cancel()
         answer?.cancel()
@@ -68,8 +70,9 @@ object AgentController {
         answer?.complete(allow)
     }
 
-    private fun say(line: String) {
+    private fun say(line: String, speak: Boolean = false) {
         log.value = (log.value.lines() + line).takeLast(4).joinToString("\n")
+        if (speak) Voice.speak(line)
     }
 
     private suspend fun loop(goal: String) {
@@ -77,7 +80,7 @@ object AgentController {
         val history = ArrayDeque<String>()
         var previous: List<Element>? = null
         var lastLanded = true
-        say("Goal: $goal")
+        say("Goal: $goal", speak = true)
         delay(600) // let the keyboard close
 
         for (step in 1..MAX_STEPS) {
@@ -115,7 +118,7 @@ object AgentController {
                 val percent = (decision.confidence * 100).roundToInt()
                 val pick = decision.best
                 if (!confirm("Not sure ($percent%): ${describe(pick, service)}?")) {
-                    say("Handed back to you")
+                    say("Handed back to you", speak = true)
                     return
                 }
                 pick
@@ -123,11 +126,11 @@ object AgentController {
 
             when (action.op) {
                 "done" -> {
-                    say(if (lastLanded) "Done" else "Stopped: the last step didn't take effect")
+                    say(if (lastLanded) "Done" else "Stopped: the last step didn't take effect", speak = true)
                     return
                 }
                 "handoff" -> {
-                    say("Handed back to you")
+                    say("Handed back to you", speak = true)
                     return
                 }
                 "wait" -> {
@@ -145,7 +148,7 @@ object AgentController {
                 if (label != null && sensitive.any { label.contains(it, ignoreCase = true) } &&
                     !confirm("${action.op} \"${label.take(60)}\"")
                 ) {
-                    say("Denied. Agent stopped")
+                    say("Denied. Agent stopped", speak = true)
                     return
                 }
                 service.tapEffect()
@@ -156,7 +159,7 @@ object AgentController {
                 "type" -> {
                     val text = GoalText.forField(goal, service.label(action.id ?: -1).orEmpty())
                     if (text == null) {
-                        say("I need the text to type. Stopping")
+                        say("I need the text to type. Stopping", speak = true)
                         return
                     }
                     service.type(action.id ?: -1, text)
@@ -180,7 +183,7 @@ object AgentController {
             previous = after ?: elements
             delay(300)
         }
-        say("Stopped after $MAX_STEPS steps")
+        say("Stopped after $MAX_STEPS steps", speak = true)
     }
 
     /** Waits for the screen to stop looking like the one we acted on. */
@@ -211,6 +214,7 @@ object AgentController {
         val reply = CompletableDeferred<Boolean>()
         answer = reply
         pending.value = what
+        Voice.speak("تأكيد: $what")
         return try {
             reply.await()
         } finally {

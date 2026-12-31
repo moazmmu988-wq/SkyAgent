@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
     }
     private val askNotifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { resumes++ }
+    private val askMic =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { resumes++ }
 
     override fun onResume() {
         super.onResume()
@@ -71,6 +73,7 @@ class MainActivity : ComponentActivity() {
         val overlay = Settings.canDrawOverlays(this)
         val notifications = Build.VERSION.SDK_INT < 33 ||
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         Column(
             Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -98,6 +101,8 @@ class MainActivity : ComponentActivity() {
                     askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
+            Step(R.string.perm_mic, mic) { askMic.launch(Manifest.permission.RECORD_AUDIO) }
+            Text(stringResource(R.string.voice_notes), style = MaterialTheme.typography.bodySmall)
             Button(
                 onClick = { startForegroundService(Intent(this@MainActivity, OverlayService::class.java)) },
                 enabled = accessibility && overlay && LlmEngine.ready,
