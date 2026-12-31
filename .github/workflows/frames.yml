@@ -67,6 +67,14 @@ jobs:
             adb shell getprop ro.product.cpu.abilist >> frames/abi.txt || true
             grep -iE 'skyagent|AndroidRuntime|FATAL' frames/logcat.txt | tail -60 >> frames/crash-grep.txt || true
             ls -l frames
+            # A green frames run has to mean the agent could act. Two facts decide that, and both
+            # are written down by the run itself: the accessibility service was bound, and the
+            # model picker opened. A run where either is false is red, because five pictures of
+            # the app's own screens are not evidence that anything was pressed.
+            awk '/Bound services:/{f=1} f&&/Client list/{exit} f' frames/accessibility.txt | grep -q 'com.skyagent/com.skyagent.AgentAccessibilityService' \
+              || { echo "::error::the accessibility service was never bound, so no press could happen"; exit 1; }
+            grep -q 'file picker opened: true' frames/notes.txt \
+              || { echo "::error::the model picker never opened"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
