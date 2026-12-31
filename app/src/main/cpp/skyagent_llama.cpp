@@ -262,6 +262,14 @@ Java_com_skyagent_LlamaEngine_nativeScore(JNIEnv * env, jclass, jlong handle,
         candidate = tokenize(e->vocab, text, /*add_special*/ false);
         if (candidate.empty()) continue;
 
+        // A one-token candidate is scored entirely by the prompt's last position,
+        // which is already log-softmaxed in first[]. Restoring the sequence state
+        // and decoding for it would compute exactly the same number.
+        if (candidate.size() == 1) {
+            scores[(size_t) c] = first[(size_t) candidate[0]];
+            continue;
+        }
+
         if (llama_state_seq_set_data(e->ctx, e->state.data(), e->state.size(), 0) != e->state.size()) {
             set_error("Could not restore the prompt state");
             break;
