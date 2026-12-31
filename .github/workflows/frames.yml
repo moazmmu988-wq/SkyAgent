@@ -83,4 +83,7 @@ jobs:
         with:
           name: frames
           path: frames/**
-          if-no-files-found: error
+          # The three checks above are the gate: they fail when the run produced nothing worth
+          # keeping. The upload is a convenience, so a missing picture must not be what turns a
+          # run red - that would report a harness fault as an app fault.
+          if-no-files-found: warn
