@@ -99,51 +99,7 @@ jobs:
             adb shell am broadcast -n com.skyagent/.DebugRun --es goal "$GOAL"
             sleep 3
             adb exec-out screencap -p > frames/02-started.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f02-t60.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f04-t120.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f06-t180.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f08-t240.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f10-t300.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f12-t360.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f14-t420.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f16-t480.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f18-t540.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f20-t600.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f22-t660.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f24-t720.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f26-t780.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f28-t840.png
-            sleep 30
-            sleep 30
-            adb exec-out screencap -p > frames/f30-t900.png
+            for i in $(seq 1 26); do sleep 60; adb exec-out screencap -p > frames/f$(printf %02d $i)-t$((i*60)).png; done
             adb shell dumpsys window | grep mCurrentFocus > frames/focus-after.txt
             adb logcat -d -v threadtime > frames/logcat.txt
             ls -l frames
