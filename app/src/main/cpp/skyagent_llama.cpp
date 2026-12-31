@@ -10,6 +10,7 @@
 #include <android/log.h>
 #include <jni.h>
 
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -234,7 +235,9 @@ Java_com_skyagent_LlamaEngine_nativeScore(JNIEnv * env, jclass, jlong handle,
     const std::string prompt(prompt_chars);
     env->ReleaseStringUTFChars(jprompt, prompt_chars);
 
+    const auto started = std::chrono::steady_clock::now();
     if (!prepare(e, prompt)) return result;
+    const auto prepared = std::chrono::steady_clock::now();
 
     const int n_vocab = llama_vocab_n_tokens(e->vocab);
     std::vector<double> scores((size_t) count, -1e9);
@@ -278,6 +281,14 @@ Java_com_skyagent_LlamaEngine_nativeScore(JNIEnv * env, jclass, jlong handle,
         }
         scores[(size_t) c] = total;
     }
+
+    const auto scored = std::chrono::steady_clock::now();
+    auto ms = [](std::chrono::steady_clock::time_point a, std::chrono::steady_clock::time_point b) {
+        return (long) std::chrono::duration_cast<std::chrono::milliseconds>(b - a).count();
+    };
+    LOGI("score: prompt=%d tokens n_ctx=%d candidates=%d state=%zu bytes prompt=%ldms candidates=%ldms total=%ldms",
+         (int) e->prompt.size(), e->n_ctx, (int) count, e->state.size(),
+         ms(started, prepared), ms(prepared, scored), ms(started, scored));
 
     env->SetDoubleArrayRegion(result, 0, count, scores.data());
     return result;
