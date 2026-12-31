@@ -8,6 +8,8 @@ on:
         required: true
       url:
         required: false
+      probe:
+        required: false
 permissions:
   contents: read
 jobs:
@@ -50,6 +52,7 @@ jobs:
           SCREEN: ${{ inputs.screen }}
           GOAL: ${{ inputs.goal }}
           URL: ${{ inputs.url }}
+          PROBE: ${{ inputs.probe }}
         with:
           api-level: 34
           target: google_apis
@@ -68,23 +71,23 @@ jobs:
             sleep 10
             rm -rf frames && mkdir -p frames
             adb shell dumpsys accessibility | grep -E 'Bound services|Crashed services' > frames/bound.txt
-            timeout 180 adb push hammer.gguf /data/local/tmp/hammer.gguf
-            adb shell run-as com.skyagent mkdir -p files/model
-            timeout 120 adb shell run-as com.skyagent cp /data/local/tmp/hammer.gguf files/model/hammer2.1-0.5b-q4_k_m.gguf
-            adb shell input swipe 540 1900 540 700 300
-            adb shell input swipe 540 1900 540 700 300
-            sleep 2
-            timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null || true
-            adb shell input tap $(sed -n 's/.*text="Load saved model"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: load"
-            sleep 25
-            adb exec-out screencap -p > frames/00-loaded.png
-            adb shell input swipe 540 1900 540 700 300
-            adb shell input swipe 540 1900 540 700 300
-            adb shell input swipe 540 1900 540 700 300
-            sleep 2
-            timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null || true
-            adb shell input tap $(sed -n 's/.*text="Start floating control"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: start"
-            sleep 6
+            [ -z "$PROBE" ] && timeout 180 adb push hammer.gguf /data/local/tmp/hammer.gguf
+            [ -z "$PROBE" ] && adb shell run-as com.skyagent mkdir -p files/model
+            [ -z "$PROBE" ] && timeout 120 adb shell run-as com.skyagent cp /data/local/tmp/hammer.gguf files/model/hammer2.1-0.5b-q4_k_m.gguf
+            [ -z "$PROBE" ] && adb shell input swipe 540 1900 540 700 300
+            [ -z "$PROBE" ] && adb shell input swipe 540 1900 540 700 300
+            [ -z "$PROBE" ] && sleep 2
+            [ -z "$PROBE" ] && timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null || true
+            [ -z "$PROBE" ] && adb shell input tap $(sed -n 's/.*text="Load saved model"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: load"
+            [ -z "$PROBE" ] && sleep 25
+            [ -z "$PROBE" ] && adb exec-out screencap -p > frames/00-loaded.png
+            [ -z "$PROBE" ] && adb shell input swipe 540 1900 540 700 300
+            [ -z "$PROBE" ] && adb shell input swipe 540 1900 540 700 300
+            [ -z "$PROBE" ] && adb shell input swipe 540 1900 540 700 300
+            [ -z "$PROBE" ] && sleep 2
+            [ -z "$PROBE" ] && timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null || true
+            [ -z "$PROBE" ] && adb shell input tap $(sed -n 's/.*text="Start floating control"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: start"
+            [ -z "$PROBE" ] && sleep 6
             setsid nohup python3 -m http.server 8000 --directory fixtures >/tmp/srv.log 2>&1 </dev/null &
             sleep 1
             curl -s -o /dev/null -w 'fixture server=%{http_code}\n' http://127.0.0.1:8000/tap.html
@@ -94,12 +97,13 @@ jobs:
             sleep 10
             adb shell dumpsys window | grep mCurrentFocus > frames/focus-before.txt
             adb exec-out screencap -p > frames/01-screen.png
-            adb shell am broadcast -n com.skyagent/.DebugRun --es goal "$GOAL"
-            sleep 8
-            adb shell am broadcast -n com.skyagent/.DebugRun --es goal "$GOAL"
-            sleep 3
-            adb exec-out screencap -p > frames/02-started.png
-            for i in $(seq 1 26); do sleep 60; adb exec-out screencap -p > frames/f$(printf %02d $i)-t$((i*60)).png; done
+            [ -n "$PROBE" ] && bash fixtures/tap-probe.sh
+            [ -z "$PROBE" ] && adb shell am broadcast -n com.skyagent/.DebugRun --es goal "$GOAL"
+            [ -z "$PROBE" ] && sleep 8
+            [ -z "$PROBE" ] && adb shell am broadcast -n com.skyagent/.DebugRun --es goal "$GOAL"
+            [ -z "$PROBE" ] && sleep 3
+            [ -z "$PROBE" ] && adb exec-out screencap -p > frames/02-started.png
+            [ -z "$PROBE" ] && for i in $(seq 1 26); do sleep 60; adb exec-out screencap -p > frames/f$(printf %02d $i)-t$((i*60)).png; done
             adb shell dumpsys window | grep mCurrentFocus > frames/focus-after.txt
             adb logcat -d -v threadtime > frames/logcat.txt
             ls -l frames
