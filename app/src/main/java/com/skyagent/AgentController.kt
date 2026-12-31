@@ -58,6 +58,46 @@ object AgentController {
             }
             return
         }
+        // Probe only: the executor with the model out of the loop. Each command names an
+        // element, not a coordinate, so what is being tested is capture, locate and the
+        // press guard - not the scorer.
+        Regex("^debugtap\\s+(aim|gone|empty)[:\\s]\\s*(.+)$").find(goal.trim())?.let { m ->
+            val mode = m.groupValues[1]
+            val needle = m.groupValues[2].trim()
+            job = scope.launch {
+                try {
+                    val service = AgentAccessibilityService.instance ?: error("Accessibility service is off")
+                    val id = service.findId(needle)
+                    if (id == null) {
+                        probe("$mode: nothing on screen says \"$needle\"")
+                        return@launch
+                    }
+                    val t = service.capture(id)
+                    if (t == null) {
+                        probe("$mode: could not capture \"$needle\"")
+                        return@launch
+                    }
+                    probe("$mode: captured \"${t.text}\" res=${t.res} bounds=${t.left},${t.top},${t.right},${t.bottom}")
+                    service.centre(t)?.let { service.pointAt(it) }
+                    when (mode) {
+                        "aim" -> probe("aim: " + service.pressTarget(t))
+                        "gone" -> {
+                            // Walk away from the screen the target was captured on, then press.
+                            service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                            delay(1200)
+                            probe("gone: " + service.pressTarget(t))
+                        }
+                        "empty" -> {
+                            val nothing = t.copy(left = 0, top = 0, right = 0, bottom = 0)
+                            probe("empty: " + service.pressTarget(nothing))
+                        }
+                    }
+                } catch (e: Exception) {
+                    probe("failed: ${e.message}")
+                }
+            }
+            return
+        }
         job = scope.launch {
             try {
                 loop(goal.trim())
@@ -84,6 +124,12 @@ object AgentController {
 
     fun reply(allow: Boolean) {
         answer?.complete(allow)
+    }
+
+    /** Probe only: says it in the panel and in logcat, because a hidden panel cannot be photographed. */
+    private fun probe(line: String) {
+        say(line)
+        android.util.Log.i("SkyAgentProbe", line)
     }
 
     private fun say(line: String, speak: Boolean = false) {

@@ -255,6 +255,17 @@ class AgentAccessibilityService : AccessibilityService() {
         return words.toString().trim()
     }
 
+    /** Probe only: the id of the first clickable element whose words contain [needle]. */
+    fun findId(needle: String): Int? =
+        elements().firstOrNull { it.clickable && it.label.contains(needle, ignoreCase = true) }?.id
+
+    /** Probe only: press a captured target and say in one line what the guard did with it. */
+    fun pressTarget(t: Target): String {
+        val spot = centre(t) ?: return "refused: no size to press"
+        if (locate(t) == null) return "refused: element is gone"
+        return if (clickTarget(t)) "pressed at ${spot.first},${spot.second}" else "refused: press failed"
+    }
+
     /** Presses a captured target, refusing when it has moved away or its bounds are empty. */
     fun clickTarget(t: Target): Boolean {
         val n = locate(t) ?: return false
