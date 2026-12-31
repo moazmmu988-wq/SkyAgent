@@ -27,15 +27,15 @@ import androidx.compose.ui.unit.dp
 fun ModelPicker(store: ModelStore) {
     val statuses by store.statuses.collectAsState()
     val online by store.online.collectAsState()
+    val speechOnline by store.speechOnline.collectAsState()
     val free = remember(statuses) { store.freeBytes() }
     val freeRam = remember(statuses) { store.freeRam() }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            if (online) "Downloader on. The network is used for one thing: fetching a model file " +
-                "from huggingface.co. Nothing else in the app opens a connection."
-            else "Offline. The model runs on this phone and nothing leaves it. The downloader is off " +
-                "until you switch it on for another model.",
+            "The network has exactly two uses, each with its own switch: fetching a model file, and " +
+                "online speech recognition when the phone's own Arabic recognition misses. The model " +
+                "itself runs on this phone.",
             style = MaterialTheme.typography.bodySmall,
         )
         Row(
@@ -43,7 +43,22 @@ fun ModelPicker(store: ModelStore) {
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             Switch(checked = online, onCheckedChange = { store.setOnline(it) })
-            Text(if (online) "Downloader" else "Downloader off", style = MaterialTheme.typography.bodySmall)
+            Text(
+                if (online) "Model downloader on: huggingface.co, model files only"
+                else "Model downloader off",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Switch(checked = speechOnline, onCheckedChange = { store.setSpeechOnline(it) })
+            Text(
+                if (speechOnline) "Online speech on: used only when the phone's own Arabic recognition misses"
+                else "Online speech off: recognition stays on the phone",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         for (option in ModelCatalog.options) {
             val status = statuses[option.id] ?: ModelStore.Status(ModelStore.State.ABSENT)

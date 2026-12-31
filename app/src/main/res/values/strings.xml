@@ -20,5 +20,5 @@
     <string name="allow">Allow</string>
     <string name="deny">Deny</string>
     <string name="confirm">Sensitive action. Allow %1$s?</string>
-    <string name="voice_notes">Speak the goal: tap the mic in the panel and say it in Arabic. If it is talking, tapping the mic stops it and takes your voice instead. A spoken yes never confirms a sensitive action — that still needs a tap on Allow. On-device Arabic recognition needs the phone\'s speech pack and is weaker on Egyptian dialect than on formal Arabic; when it misses, online recognition takes over, and that is the only other time the app uses the network.</string>
+    <string name="voice_notes">Speak the goal: tap the mic in the panel and say it in Arabic. If it is talking, tapping the mic stops it and takes your voice instead. A spoken yes never confirms a sensitive action — that still needs a tap on Allow. On-device Arabic recognition needs the phone\'s speech pack and is weaker on Egyptian dialect than on formal Arabic; when it misses, online recognition takes over if its own switch is on.</string>
 </resources>

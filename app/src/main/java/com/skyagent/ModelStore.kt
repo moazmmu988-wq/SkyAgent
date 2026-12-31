@@ -44,6 +44,12 @@ class ModelStore(private val context: Context) {
      */
     val online = MutableStateFlow(prefs.getBoolean(KEY_ONLINE, true))
 
+    /**
+     * Online speech recognition, on its own switch. It is not closed with the
+     * downloader: the model has landed by then and voice still has to work.
+     */
+    val speechOnline = MutableStateFlow(prefs.getBoolean(KEY_SPEECH, true))
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private var running: String? = null
@@ -66,6 +72,11 @@ class ModelStore(private val context: Context) {
             }
         }
         statuses.value = statuses.value.filterValues { it.state == State.DOWNLOADING || it.state == State.VERIFYING } + now
+    }
+
+    fun setSpeechOnline(on: Boolean) {
+        prefs.edit().putBoolean(KEY_SPEECH, on).apply()
+        speechOnline.value = on
     }
 
     fun setOnline(on: Boolean) {
@@ -222,6 +233,7 @@ class ModelStore(private val context: Context) {
 
     companion object {
         private const val KEY_ONLINE = "downloader_on"
+        private const val KEY_SPEECH = "speech_online_on"
 
         fun gb(bytes: Long): String = String.format("%.2f GB", bytes / 1e9)
     }

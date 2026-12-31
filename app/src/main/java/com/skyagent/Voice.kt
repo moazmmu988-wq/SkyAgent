@@ -44,8 +44,12 @@ object Voice {
 
     private fun prefs(context: Context) = context.getSharedPreferences("skyagent", Context.MODE_PRIVATE)
 
-    /** True when the app's single network switch is on (model download, online speech). */
-    private fun networkAllowed(context: Context) = prefs(context).getBoolean("downloader_on", true)
+    /**
+     * Online recognition has its own switch, separate from the model downloader:
+     * the downloader shuts itself after a model lands, but speech must not stop
+     * working because of that. Default on - he uses it with the network on.
+     */
+    private fun networkAllowed(context: Context) = prefs(context).getBoolean("speech_online_on", true)
 
     fun start(context: Context) {
         if (tts != null) return
@@ -148,7 +152,7 @@ object Voice {
                 SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
                     "No network for online recognition"
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Didn't catch that"
-                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "No Arabic speech pack on this phone"
+                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "No Arabic speech pack, and online speech is off"
                 else -> "Couldn't hear that"
             }
         }
