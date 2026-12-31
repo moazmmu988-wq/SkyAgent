@@ -174,10 +174,27 @@ object AgentController {
                 }
             }
 
+            // The decision names an element by its number in the last read, and the screen
+            // can move between the decision and the press. Capture the element itself now,
+            // re-find it by identity just before pressing, and refuse if it is not there.
+            var target: AgentAccessibilityService.Target? = null
             if (action.op == "tap" || action.op == "type") {
                 val id = action.id ?: -1
-                service.point(id) // show the target before asking or pressing
-                val label = service.label(id)
+                val captured = service.capture(id)
+                if (captured == null) {
+                    say("Step $step: that element is gone before I could press it", speak = true)
+                    previous = elements
+                    continue
+                }
+                target = captured
+                val spot = service.centre(captured)
+                if (spot == null) {
+                    say("Step $step: that element has no size to press", speak = true)
+                    previous = elements
+                    continue
+                }
+                service.pointAt(spot) // show the target before asking or pressing
+                val label = service.labelOf(captured)
                 if (label != null && sensitive.any { label.contains(it, ignoreCase = true) } &&
                     !confirm("${action.op} \"${label.take(60)}\"")
                 ) {
@@ -187,15 +204,16 @@ object AgentController {
                 service.tapEffect()
             }
 
+            val aimed = target
             val ok = when (action.op) {
-                "tap" -> service.click(action.id ?: -1)
+                "tap" -> aimed != null && service.clickTarget(aimed)
                 "type" -> {
-                    val text = GoalText.forField(goal, service.label(action.id ?: -1).orEmpty())
+                    val text = GoalText.forField(goal, aimed?.let { service.labelOf(it) }.orEmpty())
                     if (text == null) {
                         say("I need the text to type. Stopping", speak = true)
                         return
                     }
-                    service.type(action.id ?: -1, text)
+                    aimed != null && service.typeTarget(aimed, text)
                 }
                 "scroll" -> service.scroll(action.dir != "up")
                 "back" -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
