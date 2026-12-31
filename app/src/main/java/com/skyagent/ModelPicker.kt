@@ -130,8 +130,25 @@ fun ModelPicker(store: ModelStore) {
                 }
             }
         }
+        HorizontalDivider()
+        Text("Model check", style = MaterialTheme.typography.titleSmall)
+        val check by ModelSelfTest.result.collectAsState()
+        val checking by ModelSelfTest.running.collectAsState()
         Text(
-            "Models come from huggingface.co. Nothing else in the app uses the network.",
+            "Asks the loaded model one question with a made-up screen and shows what it " +
+                "answered and how sure it was. If a goal misbehaves, this says whether the " +
+                "model is answering at all.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Button(
+            onClick = { ModelSelfTest.run() },
+            enabled = LlmEngine.ready && !checking,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (checking) "Asking…" else "Answer one prompt") }
+        if (check.isNotEmpty()) Text(check, style = MaterialTheme.typography.bodySmall)
+        Text(
+            "Models come from huggingface.co, and online speech recognition is the only " +
+                "other network use. The model itself runs on this phone.",
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(top = 4.dp),
         )
