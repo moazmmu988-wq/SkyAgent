@@ -44,16 +44,13 @@ jobs:
             set -x
             adb install -r -t app/build/outputs/apk/debug/app-debug.apk
             adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            # The accessibility service is switched on inside the test: enabling it here
+            # binds it to a process that instrumentation then kills, which Android records
+            # as a crashed service and never rebinds.
             adb shell pm grant com.skyagent android.permission.POST_NOTIFICATIONS || true
             # A slow emulator throws "isn't responding" dialogs over every screen.
             adb shell settings put global hide_error_dialogs 1
             adb shell appops set com.skyagent SYSTEM_ALERT_WINDOW allow
-            # A freshly installed package is stopped, and a stopped package cannot be bound.
-            adb shell am start -n com.skyagent/.MainActivity || true
-            sleep 6
-            adb shell settings put secure enabled_accessibility_services com.skyagent/com.skyagent.AgentAccessibilityService
-            adb shell settings put secure accessibility_enabled 1
-            adb shell dumpsys accessibility | grep -iE 'enabled services|Bound services' | head -5 || true
             adb shell mkdir -p /sdcard/Download
             adb shell 'echo placeholder > /sdcard/Download/andy-select-v2-2b-Q4_K_M.gguf'
             adb shell am instrument -w -e class com.skyagent.FramesTest com.skyagent.test/androidx.test.runner.AndroidJUnitRunner
