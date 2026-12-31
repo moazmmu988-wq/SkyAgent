@@ -47,13 +47,23 @@ class SelectorTest {
     }
 
     @Test
-    fun `a close call between two actions is handed to the user`() {
-        // 0.44 of the mass on the top action: under the fitted threshold of 0.4494.
-        val decision = Selector.decide(doubleArrayOf(-2.78, -3.0, -9.0, -9.0), candidates, Selector.DEFAULT)
+    fun `a close call between three actions is handed to the user`() {
+        // Three plausible actions: the top holds 0.36 of the mass, under the threshold of 0.4494.
+        val decision = Selector.decide(doubleArrayOf(-2.9, -3.0, -3.0, -9.0), candidates, Selector.DEFAULT)
         assertNull(decision.action)
         assertEquals(Action("tap", id = 3), decision.best)
         assertTrue(decision.confidence < 0.44940582353426284)
-        assertTrue(decision.confidence > 0.43)
+        assertTrue(decision.confidence > 0.34)
+    }
+
+    @Test
+    fun `two candidates can never fall under the threshold`() {
+        // With two options the top always holds at least half the mass, so a
+        // two-way decision always acts; the threshold only defers real choices.
+        val two = listOf(Action("tap", id = 3), Action("tap", id = 5))
+        val decision = Selector.decide(doubleArrayOf(-3.0, -3.0001), two, Selector.DEFAULT)
+        assertNotNull(decision.action)
+        assertTrue(decision.confidence >= 0.5)
     }
 
     @Test

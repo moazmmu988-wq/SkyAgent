@@ -45,8 +45,7 @@ else ()
     message(STATUS "skyagent: fetching llama.cpp ${SKYAGENT_LLAMA_TAG}")
     FetchContent_Declare(llama_cpp
             URL https://github.com/ggml-org/llama.cpp/archive/refs/tags/${SKYAGENT_LLAMA_TAG}.tar.gz
-            URL_HASH SHA256=${SKYAGENT_LLAMA_SHA256}
-            DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+            URL_HASH SHA256=${SKYAGENT_LLAMA_SHA256})
     FetchContent_MakeAvailable(llama_cpp)
     set(SKYAGENT_LLAMA_DIR ${llama_cpp_SOURCE_DIR})
 endif ()
