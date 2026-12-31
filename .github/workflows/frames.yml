@@ -71,29 +71,17 @@ jobs:
             adb shell input swipe 540 1900 540 700 300
             adb shell input swipe 540 1900 540 700 300
             sleep 2
-            timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null && cp u.xml frames/ui-load.xml || true
-            adb shell input tap $(sed -n 's/.*text="Load saved model"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: Load saved model"
+            timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null || true
+            adb shell input tap $(sed -n 's/.*text="Load saved model"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: load"
             sleep 25
-            adb shell input swipe 540 1900 540 700 300
-            adb shell input swipe 540 1900 540 700 300
-            adb shell input swipe 540 1900 540 700 300
-            sleep 2
-            timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null && cp u.xml frames/ui-start.xml || true
-            adb shell input tap $(sed -n 's/.*text="Start floating control"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: Start floating control"
-            sleep 8
-            case "$SCREEN" in launcher) adb shell input keyevent KEYCODE_HOME;; chrome) adb shell am start -a android.intent.action.VIEW -d 'https://example.com';; contacts) adb shell am start -n com.google.android.contacts/.activities.PeopleActivity;; settings) adb shell am start -a android.settings.SETTINGS;; esac
+            adb exec-out screencap -p > frames/00-loaded.png
+            case "$SCREEN" in launcher) adb shell input keyevent KEYCODE_HOME;; chrome) adb shell am start -a android.intent.action.VIEW -d 'https://example.com';; contacts) adb shell monkey -p com.google.android.contacts -c android.intent.category.LAUNCHER 1;; settings) adb shell am start -a android.settings.SETTINGS;; esac
             sleep 10
             adb shell dumpsys window | grep mCurrentFocus > frames/focus-before.txt
-            adb exec-out screencap -p > frames/00-screen.png
-            adb shell input tap 540 340
-            sleep 2
-            adb shell input keyevent 123
-            adb shell input keyevent 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67
-            sleep 2
-            adb shell input text "$GOAL"
-            sleep 2
-            adb exec-out screencap -p > frames/01-goal.png
-            adb shell input tap 378 452
+            adb exec-out screencap -p > frames/01-screen.png
+            adb shell am broadcast -n com.skyagent/.DebugRun --es goal "$GOAL"
+            sleep 3
+            adb exec-out screencap -p > frames/02-started.png
             sleep 30
             sleep 30
             adb exec-out screencap -p > frames/f02-t60.png
