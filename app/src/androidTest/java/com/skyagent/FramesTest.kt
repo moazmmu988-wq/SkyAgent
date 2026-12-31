@@ -3,16 +3,13 @@ package com.skyagent
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.SystemClock
-import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Test
@@ -23,8 +20,10 @@ import java.io.FileOutputStream
 /**
  * Walks the app on an emulator and saves a PNG of every screen the user meets.
  * Not shipped behaviour: it only drives the interface that is already there.
- * Diagnostics go to notes.txt next to the PNGs, because the instrumentation
- * stdout does not always reach the CI log.
+ *
+ * The accessibility service is switched on from inside this test, after
+ * instrumentation owns the process. Enabling it from the harness instead kills the
+ * app process under the binding, and Android then reports the service as crashed.
  */
 @RunWith(AndroidJUnit4::class)
 class FramesTest {
@@ -32,6 +31,7 @@ class FramesTest {
     private val device = UiDevice.getInstance(instr)
     private val target get() = instr.targetContext
     private val out by lazy { File(target.getExternalFilesDir(null), "frames").apply { mkdirs() } }
+    private val component = "com.skyagent/com.skyagent.AgentAccessibilityService"
 
     private fun pause(ms: Long) = SystemClock.sleep(ms)
 
@@ -40,7 +40,6 @@ class FramesTest {
         File(out, "notes.txt").appendText(line + "\n")
     }
 
-    /** A slow emulator likes to throw "isn't responding" dialogs over everything. */
     private fun clearDialogs() {
         repeat(3) {
             val wait = device.findObject(By.text("Wait")) ?: return
@@ -78,40 +77,35 @@ class FramesTest {
     private fun overlayField() =
         device.findObject(By.pkg("com.skyagent").clazz("android.widget.EditText"))
 
+    private fun documentsUiOpen() =
+        device.hasObject(By.pkg("com.android.documentsui")) ||
+            device.hasObject(By.pkg("com.google.android.documentsui"))
+
     @Test
     fun photographInterface() {
         note("device ${device.productName} api ${android.os.Build.VERSION.SDK_INT}")
-        note("accessibility instance at start: ${AgentAccessibilityService.instance != null}")
-
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         pause(4000)
         clearDialogs()
-        shot("01-home.png")
 
-        // The floating control panel. Started here, with the activity in front, because a
-        // foreground service cannot be started from the background on Android 12+.
-        val started = runCatching {
-            scenario.onActivity { it.startForegroundService(Intent(it, OverlayService::class.java)) }
-        }.onFailure { note("overlay start threw: $it") }.isSuccess
-        note("overlay start called=$started")
-        pause(3000)
-        if (overlayField() == null) {
-            note("no panel after in-process start; trying shell")
-            note("shell: " + device.executeShellCommand("am start-foreground-service -n com.skyagent/.OverlayService").take(300))
-            pause(3000)
-        }
-        note("panel visible: ${overlayField() != null}")
+        // Switch the service on while instrumentation owns the process.
+        device.executeShellCommand("settings put secure enabled_accessibility_services $component")
+        device.executeShellCommand("settings put secure accessibility_enabled 1")
+        note("enabled=" + device.executeShellCommand("settings get secure enabled_accessibility_services").trim())
+
+        shot("01-home.png")
 
         // The model import button opens the system file picker.
         if (tapText("Import .task", "Import a .gguf", "Import")) {
-            val picker = device.wait(Until.hasObject(By.pkg("com.android.documentsui")), 8000)
-            note("file picker opened: $picker")
-            if (!picker) {
+            pause(2000)
+            var open = documentsUiOpen()
+            if (!open) {
                 device.findObject(By.textContains("Import"))?.let { it.click(); pause(2500) }
-                note("picker after retry: " + device.hasObject(By.pkg("com.android.documentsui")))
+                open = documentsUiOpen()
             }
+            note("file picker opened: $open")
             shot("02-model-import.png")
-            device.pressBack()
+            if (open) device.pressBack()
             pause(1500)
         }
 
@@ -131,62 +125,53 @@ class FramesTest {
         device.pressBack(); pause(1000)
         device.pressBack(); pause(1500)
 
-        // The floating control panel, over another app.
+        // The floating control panel, started while the activity is in front.
+        val started = runCatching {
+            scenario.onActivity { it.startForegroundService(Intent(it, OverlayService::class.java)) }
+        }.onFailure { note("overlay start threw: $it") }.isSuccess
+        note("overlay start called=$started")
+        pause(2500)
+        note("panel visible: ${overlayField() != null}")
         device.executeShellCommand("am start -a android.settings.SETTINGS")
         pause(3500)
         clearDialogs()
         runCatching { overlayField()?.text = "افتح الساعة" }
-            .onFailure { note("goal text failed: $it") }
         pause(1200)
         shot("05-overlay.png")
 
-        // The pointer the agent draws over the app it is working in.
+        // The pointer: does the service bind, draw over another app, and press?
         var service = AgentAccessibilityService.instance
         var waited = 0L
-        while (service == null && waited < 25000) {
+        while (service == null && waited < 30000) {
             pause(1000)
             waited += 1000
             service = AgentAccessibilityService.instance
         }
-        note("accessibility instance: ${service != null} after ${waited}ms")
+        note("accessibility instance=${service != null} waited=${waited}ms")
+        note("bound=" + device.executeShellCommand(
+            "dumpsys accessibility | grep -m1 -A1 'Bound services'"
+        ).trim().replace("\n", " | "))
         if (service == null) {
-            note("bound=" + device.executeShellCommand("dumpsys accessibility | grep -i 'Bound services' | head -2").trim())
-            note("bouncing accessibility_enabled")
-            device.executeShellCommand("settings put secure accessibility_enabled 0")
-            pause(2000)
-            device.executeShellCommand("settings put secure accessibility_enabled 1")
-            waited = 0L
-            while (service == null && waited < 20000) {
-                pause(1000)
-                waited += 1000
-                service = AgentAccessibilityService.instance
-            }
-            note("accessibility instance after bounce: ${service != null} after ${waited}ms")
+            note("crashlog=" + device.executeShellCommand("logcat -b crash -d -t 40").trim().replace("\n", " / ").take(2500))
+            return
         }
-        if (service == null) {
-            note("enabled=" + device.executeShellCommand("settings get secure enabled_accessibility_services").trim())
-            note("dumpsys=" + device.executeShellCommand("dumpsys accessibility | grep -iE 'Bound services|Enabled services' | head -4").trim())
-        } else {
-            val live = service
-            // elements() fills the service's node list on this build; older builds used readScreen.
-            val elements = runCatching { live.elements() }
-                .recoverCatching {
-                    live.javaClass.getMethod("readScreen", Int::class.javaPrimitiveType)
-                        .invoke(live, 1500)
-                    emptyList<Any>()
-                }
-                .onFailure { note("screen read failed: $it") }
-                .getOrNull()
-            note("elements on screen: ${elements?.size}")
-            runBlocking { withContext(Dispatchers.Main) { live.point(0) } }
+        val live = service
+        val elements = live.elements()
+        note("elements=${elements.size}")
+        val row = elements.firstOrNull { it.clickable && it.label.contains("Network", true) }
+            ?: elements.firstOrNull { it.clickable && it.label.isNotBlank() }
+        note("target=${row?.id} label=${row?.label}")
+        if (row != null) {
+            runBlocking { withContext(Dispatchers.Main) { live.point(row.id) } }
             pause(400)
             shot("06-cursor.png")
-            val tap = CoroutineScope(Dispatchers.Main).launch { live.tapEffect() }
-            pause(100)
-            shot("07-cursor-tap.png")
-            runBlocking { tap.join() }
-            runBlocking { withContext(Dispatchers.Main) { live.hideCursor() } }
+            val pressed = runCatching { live.click(row.id) }.getOrDefault(false)
+            note("pressed=$pressed")
+            pause(2500)
+            shot("07-pressed.png")
+            note("screen after press=" + device.currentPackageName)
         }
+        runBlocking { withContext(Dispatchers.Main) { live.hideCursor() } }
         scenario.close()
     }
 }
