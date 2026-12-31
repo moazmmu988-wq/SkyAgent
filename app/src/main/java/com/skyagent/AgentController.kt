@@ -42,6 +42,22 @@ object AgentController {
     fun start(goal: String) {
         if (goal.isBlank()) return
         stop()
+        // Probe only: drives the cursor with the model out of the loop, so the drawing can be
+        // proved on its own. "debugtap X Y" moves the pointer there and presses it.
+        Regex("^debugtap\\s+(-?\\d+)\\s+(-?\\d+)$").find(goal.trim())?.let { m ->
+            val x = m.groupValues[1].toFloat()
+            val y = m.groupValues[2].toFloat()
+            job = scope.launch {
+                try {
+                    say("Debug tap at $x,$y")
+                    val service = AgentAccessibilityService.instance ?: error("Accessibility service is off")
+                    service.cursorTo(x, y)
+                } catch (e: Exception) {
+                    say("Error: ${e.message}")
+                }
+            }
+            return
+        }
         job = scope.launch {
             try {
                 loop(goal.trim())
@@ -114,6 +130,14 @@ object AgentController {
                 engine.score(prompt, candidates.map { it.text })
             }
             val decision = Selector.decide(scores, candidates, calibration)
+            android.util.Log.i(
+                "SkyAgentPick",
+                "step=$step candidates=" +
+                    candidates.mapIndexed { i, a -> "$i:${a.text}" }.joinToString(" | ") +
+                    " scores=" + scores.joinToString(",") { String.format("%.3f", it) } +
+                    " chosen=" + (decision.action?.text ?: "none") +
+                    " confidence=" + String.format("%.3f", decision.confidence),
+            )
             val action = decision.action ?: run {
                 val percent = (decision.confidence * 100).roundToInt()
                 val pick = decision.best

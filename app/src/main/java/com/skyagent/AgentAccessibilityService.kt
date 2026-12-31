@@ -29,6 +29,13 @@ class AgentAccessibilityService : AccessibilityService() {
 
     suspend fun tapEffect() = cursor.tap()
 
+    /** Probe only: glide the pointer to a point and press it, with no model involved. */
+    suspend fun cursorTo(x: Float, y: Float) {
+        cursor.moveTo(x, y)
+        kotlinx.coroutines.delay(300)
+        cursor.tap()
+    }
+
     fun hideCursor() = cursor.hide()
 
     override fun onServiceConnected() {
