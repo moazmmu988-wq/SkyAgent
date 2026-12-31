@@ -65,7 +65,7 @@ jobs:
             timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null && cp u.xml frames/ui-load.xml || true
             adb shell input tap $(sed -n 's/.*text="Load saved model"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: Load saved model"
             sleep 25
-            adb exec-out screencap -p > frames/01-loaded.png
+            adb exec-out screencap -p > frames/00-loaded.png
             adb shell input swipe 540 1900 540 700 300
             adb shell input swipe 540 1900 540 700 300
             adb shell input swipe 540 1900 540 700 300
@@ -73,32 +73,34 @@ jobs:
             timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null && cp u.xml frames/ui-start.xml || true
             adb shell input tap $(sed -n 's/.*text="Start floating control"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: Start floating control"
             sleep 8
-            adb exec-out screencap -p > frames/02-panel-in-app.png
-            adb shell input keyevent KEYCODE_HOME
-            sleep 5
-            adb exec-out screencap -p > frames/03-panel-over-home.png
-            adb shell dumpsys window windows > frames/win-over-home.txt
+            adb exec-out screencap -p > frames/01-panel-in-app.png
             adb shell am start -a android.intent.action.VIEW -d 'https://example.com' >/dev/null || true
-            sleep 8
-            adb exec-out screencap -p > frames/04-browser.png
-            adb shell am start -n com.google.android.contacts/.activities.PeopleActivity 2>/dev/null || adb shell am start -a android.intent.action.MAIN -c android.intent.category.APP_CONTACTS
-            sleep 6
-            adb exec-out screencap -p > frames/05-panel-over-contacts.png
-            adb shell dumpsys window windows > frames/win-over-contacts.txt
-            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > frames/focus-contacts.txt
+            sleep 10
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > frames/focus.txt
+            adb exec-out screencap -p > frames/02-chrome-with-panel.png
             adb shell input tap 540 340
             sleep 2
-            adb shell input text 'open display settings'
+            adb shell input text 'open%sdisplay%ssettings'
             sleep 2
-            adb exec-out screencap -p > frames/06-goal-typed.png
+            adb exec-out screencap -p > frames/03-goal-typed.png
             adb shell input tap 378 452
-            sleep 3
-            adb exec-out screencap -p > frames/07-run-3s.png
-            sleep 7
-            adb exec-out screencap -p > frames/08-run-10s.png
             sleep 10
-            adb exec-out screencap -p > frames/09-run-20s.png
-            adb shell dumpsys window windows > frames/win-after-run.txt
+            adb exec-out screencap -p > frames/04-t10.png
+            sleep 10
+            adb exec-out screencap -p > frames/05-t20.png
+            sleep 10
+            adb exec-out screencap -p > frames/06-t30.png
+            sleep 10
+            adb exec-out screencap -p > frames/07-t40.png
+            sleep 10
+            adb exec-out screencap -p > frames/08-t50.png
+            sleep 10
+            adb exec-out screencap -p > frames/09-t60.png
+            sleep 15
+            adb exec-out screencap -p > frames/10-t75.png
+            sleep 15
+            adb exec-out screencap -p > frames/11-t90.png
+            adb shell dumpsys window windows > frames/win-after.txt
             adb logcat -d -v threadtime > frames/logcat.txt
             ls -l frames
       - uses: actions/upload-artifact@v4
