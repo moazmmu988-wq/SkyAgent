@@ -15,6 +15,18 @@ class AgentAccessibilityService : AccessibilityService() {
     companion object {
         var instance: AgentAccessibilityService? = null
             private set
+
+        /**
+         * The bounds check on its own, with no Android in it. An element with an empty
+         * or off-screen rect has no pressable point: the middle of nothing is (0,0),
+         * which is a corner of the screen, not the thing that was decided on.
+         */
+        fun pressable(left: Int, top: Int, right: Int, bottom: Int, screenW: Int, screenH: Int): Boolean {
+            if (right - left <= 0 || bottom - top <= 0) return false
+            val cx = (left + right) / 2f
+            val cy = (top + bottom) / 2f
+            return cx > 0f && cy > 0f && cx < screenW && cy < screenH
+        }
     }
 
     private var nodes: Map<Int, AccessibilityNodeInfo> = emptyMap()
@@ -69,11 +81,8 @@ class AgentAccessibilityService : AccessibilityService() {
 
     /** True when a press at this rect would land somewhere real on the screen. */
     private fun usable(r: Rect): Boolean {
-        if (r.width() <= 0 || r.height() <= 0) return false
         val m = resources.displayMetrics
-        val cx = r.exactCenterX()
-        val cy = r.exactCenterY()
-        return cx > 0f && cy > 0f && cx < m.widthPixels && cy < m.heightPixels
+        return pressable(r.left, r.top, r.right, r.bottom, m.widthPixels, m.heightPixels)
     }
 
     /** The point the pointer should sit on for a captured target. */
