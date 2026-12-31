@@ -59,6 +59,13 @@ jobs:
             adb shell am instrument -w -e class com.skyagent.FramesTest com.skyagent.test/androidx.test.runner.AndroidJUnitRunner
             rm -rf frames && mkdir -p frames
             adb pull /sdcard/Android/data/com.skyagent/files/frames frames
+            # Why the service dies, in its own words.
+            adb logcat -b crash -d -v threadtime > frames/logcat-crash.txt || true
+            adb logcat -d -v threadtime > frames/logcat.txt || true
+            adb shell dumpsys accessibility | sed -n '/Bound services/,/Client list/p' > frames/accessibility.txt || true
+            adb shell dumpsys package com.skyagent | grep -iE 'primaryCpuAbi|nativeLibrary' > frames/abi.txt || true
+            adb shell getprop ro.product.cpu.abilist >> frames/abi.txt || true
+            grep -iE 'skyagent|AndroidRuntime|FATAL' frames/logcat.txt | tail -60 >> frames/crash-grep.txt || true
             ls -l frames
       - uses: actions/upload-artifact@v4
         if: always()
