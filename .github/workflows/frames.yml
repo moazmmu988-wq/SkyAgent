@@ -78,48 +78,27 @@ jobs:
             adb exec-out screencap -p > frames/01-chrome-with-panel.png
             adb shell input tap 540 340
             sleep 2
-            adb shell input text 'debugtap%s540%s1200'
-            sleep 2
-            adb exec-out screencap -p > frames/c0-typed.png
-            adb shell input tap 378 452
-            sleep 2
-            adb exec-out screencap -p > frames/c1-t2.png
-            sleep 3
-            adb exec-out screencap -p > frames/c2-t5.png
-            sleep 4
-            adb exec-out screencap -p > frames/c3-t9.png
-            adb shell input tap 609 452
-            sleep 3
-            adb exec-out screencap -p > frames/c4-stopped.png
-            adb shell input tap 540 340
-            sleep 2
-            adb shell input keyevent 123
-            adb shell input keyevent 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67
-            sleep 2
             adb shell input text 'use%swithout%san%saccount'
             sleep 2
             adb exec-out screencap -p > frames/p0-typed.png
             adb shell input tap 378 452
             sleep 30
-            adb exec-out screencap -p > frames/p01-t30.png
             sleep 30
-            adb exec-out screencap -p > frames/p02-t60.png
             sleep 30
-            adb exec-out screencap -p > frames/p03-t90.png
             sleep 30
             adb exec-out screencap -p > frames/p04-t120.png
             sleep 30
-            adb exec-out screencap -p > frames/p05-t150.png
             sleep 30
-            adb exec-out screencap -p > frames/p06-t180.png
             sleep 30
-            adb exec-out screencap -p > frames/p07-t210.png
             sleep 30
             adb exec-out screencap -p > frames/p08-t240.png
             sleep 30
-            adb exec-out screencap -p > frames/p09-t270.png
             sleep 30
-            adb exec-out screencap -p > frames/p10-t300.png
+            sleep 30
+            sleep 30
+            sleep 30
+            sleep 30
+            adb exec-out screencap -p > frames/p14-t420.png
             adb logcat -d -v threadtime > frames/logcat.txt
             adb shell dumpsys window | grep mCurrentFocus > frames/focus-after.txt
             ls -l frames
