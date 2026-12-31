@@ -89,9 +89,16 @@ class FramesTest {
         clearDialogs()
 
         // Switch the service on while instrumentation owns the process.
+        // Go through a real 0 -> 1 transition: AccessibilityManagerService binds on the change.
+        note("before=" + device.executeShellCommand("settings get secure accessibility_enabled").trim())
+        device.executeShellCommand("settings put secure accessibility_enabled 0")
+        device.executeShellCommand("settings put secure enabled_accessibility_services null")
+        pause(2500)
         device.executeShellCommand("settings put secure enabled_accessibility_services $component")
         device.executeShellCommand("settings put secure accessibility_enabled 1")
-        note("enabled=" + device.executeShellCommand("settings get secure enabled_accessibility_services").trim())
+        pause(2500)
+        note("enabled=" + device.executeShellCommand("settings get secure accessibility_enabled").trim() +
+            "/" + device.executeShellCommand("settings get secure enabled_accessibility_services").trim())
 
         shot("01-home.png")
 
