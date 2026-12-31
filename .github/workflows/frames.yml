@@ -81,32 +81,45 @@ jobs:
             adb shell input text 'open%sdisplay%ssettings'
             sleep 2
             adb shell input tap 378 452
-            sleep 20
-            adb exec-out screencap -p > frames/02-t20.png
-            adb shell dumpsys cpuinfo > frames/cpu-t20.txt
-            sleep 20
-            adb exec-out screencap -p > frames/03-t40.png
-            sleep 20
-            adb exec-out screencap -p > frames/04-t60.png
-            adb shell dumpsys cpuinfo > frames/cpu-t60.txt
-            sleep 20
-            adb exec-out screencap -p > frames/05-t80.png
-            sleep 20
-            adb exec-out screencap -p > frames/06-t100.png
-            sleep 20
-            adb exec-out screencap -p > frames/07-t120.png
-            adb shell dumpsys cpuinfo > frames/cpu-t120.txt
-            sleep 20
-            adb exec-out screencap -p > frames/08-t140.png
-            sleep 20
-            adb exec-out screencap -p > frames/09-t160.png
-            sleep 20
-            adb exec-out screencap -p > frames/10-t180.png
-            sleep 20
-            adb exec-out screencap -p > frames/11-t200.png
-            sleep 20
-            adb exec-out screencap -p > frames/12-t220.png
-            adb shell dumpsys cpuinfo > frames/cpu-t220.txt
+            sleep 30
+            adb exec-out screencap -p > frames/f01-t30.png
+            sleep 30
+            adb exec-out screencap -p > frames/f02-t60.png
+            sleep 30
+            adb exec-out screencap -p > frames/f03-t90.png
+            sleep 30
+            adb exec-out screencap -p > frames/f04-t120.png
+            sleep 30
+            adb exec-out screencap -p > frames/f05-t150.png
+            sleep 30
+            adb exec-out screencap -p > frames/f06-t180.png
+            adb shell dumpsys cpuinfo > frames/cpu-t180.txt
+            sleep 30
+            adb exec-out screencap -p > frames/f07-t210.png
+            sleep 30
+            adb exec-out screencap -p > frames/f08-t240.png
+            sleep 30
+            adb exec-out screencap -p > frames/f09-t270.png
+            sleep 30
+            adb exec-out screencap -p > frames/f10-t300.png
+            sleep 30
+            adb exec-out screencap -p > frames/f11-t330.png
+            sleep 30
+            adb exec-out screencap -p > frames/f12-t360.png
+            adb shell dumpsys cpuinfo > frames/cpu-t360.txt
+            sleep 30
+            adb exec-out screencap -p > frames/f13-t390.png
+            sleep 30
+            adb exec-out screencap -p > frames/f14-t420.png
+            sleep 30
+            adb exec-out screencap -p > frames/f15-t450.png
+            sleep 30
+            adb exec-out screencap -p > frames/f16-t480.png
+            sleep 30
+            adb exec-out screencap -p > frames/f17-t510.png
+            sleep 30
+            adb exec-out screencap -p > frames/f18-t540.png
+            adb shell dumpsys cpuinfo > frames/cpu-t540.txt
             adb shell dumpsys window windows > frames/win-after.txt
             adb logcat -d -v threadtime > frames/logcat.txt
             ls -l frames
