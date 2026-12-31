@@ -64,5 +64,5 @@ jobs:
         if: always()
         with:
           name: frames
-          path: frames/**/*.png
+          path: frames/**
           if-no-files-found: error

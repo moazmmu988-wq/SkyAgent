@@ -88,6 +88,20 @@ class FramesTest {
         clearDialogs()
         shot("01-home.png")
 
+        // The floating control panel. Started here, with the activity in front, because a
+        // foreground service cannot be started from the background on Android 12+.
+        val started = runCatching {
+            scenario.onActivity { it.startForegroundService(Intent(it, OverlayService::class.java)) }
+        }.onFailure { note("overlay start threw: $it") }.isSuccess
+        note("overlay start called=$started")
+        pause(3000)
+        if (overlayField() == null) {
+            note("no panel after in-process start; trying shell")
+            note("shell: " + device.executeShellCommand("am start-foreground-service -n com.skyagent/.OverlayService").take(300))
+            pause(3000)
+        }
+        note("panel visible: ${overlayField() != null}")
+
         // The model import button opens the system file picker.
         if (tapText("Import .task", "Import a .gguf", "Import")) {
             val picker = device.wait(Until.hasObject(By.pkg("com.android.documentsui")), 8000)
@@ -118,22 +132,6 @@ class FramesTest {
         device.pressBack(); pause(1500)
 
         // The floating control panel, over another app.
-        runCatching { scenario.moveToState(Lifecycle.State.RESUMED) }
-            .onFailure { note("moveToState failed: $it") }
-        pause(1500)
-        val started = runCatching {
-            scenario.onActivity { it.startForegroundService(Intent(it, OverlayService::class.java)) }
-        }.onFailure { note("overlay start threw: $it") }.isSuccess
-        note("overlay start called=$started")
-        pause(3000)
-        var panel = overlayField()
-        if (panel == null) {
-            note("no panel after in-process start; trying shell")
-            note("shell: " + device.executeShellCommand("am start-foreground-service -n com.skyagent/.OverlayService").take(300))
-            pause(3000)
-            panel = overlayField()
-        }
-        note("panel visible: ${panel != null}")
         device.executeShellCommand("am start -a android.settings.SETTINGS")
         pause(3500)
         clearDialogs()
@@ -151,6 +149,20 @@ class FramesTest {
             service = AgentAccessibilityService.instance
         }
         note("accessibility instance: ${service != null} after ${waited}ms")
+        if (service == null) {
+            note("bound=" + device.executeShellCommand("dumpsys accessibility | grep -i 'Bound services' | head -2").trim())
+            note("bouncing accessibility_enabled")
+            device.executeShellCommand("settings put secure accessibility_enabled 0")
+            pause(2000)
+            device.executeShellCommand("settings put secure accessibility_enabled 1")
+            waited = 0L
+            while (service == null && waited < 20000) {
+                pause(1000)
+                waited += 1000
+                service = AgentAccessibilityService.instance
+            }
+            note("accessibility instance after bounce: ${service != null} after ${waited}ms")
+        }
         if (service == null) {
             note("enabled=" + device.executeShellCommand("settings get secure enabled_accessibility_services").trim())
             note("dumpsys=" + device.executeShellCommand("dumpsys accessibility | grep -iE 'Bound services|Enabled services' | head -4").trim())
