@@ -81,6 +81,8 @@ jobs:
             adb shell input text 'use%swithout%san%saccount'
             sleep 2
             adb exec-out screencap -p > frames/p0-typed.png
+            timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml frames/chrome-tree.xml || true
+            adb shell dumpsys accessibility > frames/a11y-dump.txt
             adb shell input tap 378 452
             sleep 30
             sleep 30
