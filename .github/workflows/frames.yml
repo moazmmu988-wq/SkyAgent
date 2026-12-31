@@ -73,33 +73,40 @@ jobs:
             timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null && cp u.xml frames/ui-start.xml || true
             adb shell input tap $(sed -n 's/.*text="Start floating control"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: Start floating control"
             sleep 8
-            adb exec-out screencap -p > frames/01-panel-in-app.png
             adb shell am start -a android.intent.action.VIEW -d 'https://example.com' >/dev/null || true
             sleep 10
-            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > frames/focus.txt
-            adb exec-out screencap -p > frames/02-chrome-with-panel.png
+            adb exec-out screencap -p > frames/01-chrome-with-panel.png
             adb shell input tap 540 340
             sleep 2
             adb shell input text 'open%sdisplay%ssettings'
             sleep 2
-            adb exec-out screencap -p > frames/03-goal-typed.png
             adb shell input tap 378 452
-            sleep 10
-            adb exec-out screencap -p > frames/04-t10.png
-            sleep 10
-            adb exec-out screencap -p > frames/05-t20.png
-            sleep 10
-            adb exec-out screencap -p > frames/06-t30.png
-            sleep 10
-            adb exec-out screencap -p > frames/07-t40.png
-            sleep 10
-            adb exec-out screencap -p > frames/08-t50.png
-            sleep 10
-            adb exec-out screencap -p > frames/09-t60.png
-            sleep 15
-            adb exec-out screencap -p > frames/10-t75.png
-            sleep 15
-            adb exec-out screencap -p > frames/11-t90.png
+            sleep 20
+            adb exec-out screencap -p > frames/02-t20.png
+            adb shell dumpsys cpuinfo > frames/cpu-t20.txt
+            sleep 20
+            adb exec-out screencap -p > frames/03-t40.png
+            sleep 20
+            adb exec-out screencap -p > frames/04-t60.png
+            adb shell dumpsys cpuinfo > frames/cpu-t60.txt
+            sleep 20
+            adb exec-out screencap -p > frames/05-t80.png
+            sleep 20
+            adb exec-out screencap -p > frames/06-t100.png
+            sleep 20
+            adb exec-out screencap -p > frames/07-t120.png
+            adb shell dumpsys cpuinfo > frames/cpu-t120.txt
+            sleep 20
+            adb exec-out screencap -p > frames/08-t140.png
+            sleep 20
+            adb exec-out screencap -p > frames/09-t160.png
+            sleep 20
+            adb exec-out screencap -p > frames/10-t180.png
+            sleep 20
+            adb exec-out screencap -p > frames/11-t200.png
+            sleep 20
+            adb exec-out screencap -p > frames/12-t220.png
+            adb shell dumpsys cpuinfo > frames/cpu-t220.txt
             adb shell dumpsys window windows > frames/win-after.txt
             adb logcat -d -v threadtime > frames/logcat.txt
             ls -l frames
