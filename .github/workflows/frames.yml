@@ -54,7 +54,7 @@ jobs:
             adb shell settings put secure accessibility_enabled 1
             adb shell am start -n com.skyagent/.MainActivity
             sleep 10
-            rm -rf shots && mkdir -p shots
+            rm -rf frames && mkdir -p frames
             adb shell dumpsys accessibility | grep -E 'Bound services|Crashed services' > frames/bound-before-model.txt
             adb shell cat /proc/meminfo | head -3 > frames/meminfo.txt
             timeout 180 adb push hammer.gguf /data/local/tmp/hammer.gguf
