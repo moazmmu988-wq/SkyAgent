@@ -184,6 +184,13 @@ object AgentController {
             val scores = withContext(Dispatchers.Default) {
                 engine.score(prompt, candidates.map { it.text })
             }
+            if (!ScoreCheck.usable(scores, candidates.size)) {
+                // The engine refused the prompt. Saying "not sure" here would be a lie: it never
+                // read the screen, and a 1/N confidence is not a decision.
+                say("I couldn't read this screen. Stopping", speak = true)
+                android.util.Log.i("SkyAgentPick", "step=$step engine=refused prompt_chars=${prompt.length}")
+                return
+            }
             val decision = Selector.decide(scores, candidates, calibration)
             android.util.Log.i(
                 "SkyAgentPick",

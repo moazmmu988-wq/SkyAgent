@@ -86,7 +86,7 @@ object LlmEngine : Engine {
     }
 
     @Synchronized
-    override fun score(prompt: String, candidates: List<String>): DoubleArray =
+    override fun score(prompt: String, candidates: List<String>): DoubleArray? =
         checkNotNull(impl) { "Load a model first" }.score(prompt, candidates)
 
     @Synchronized

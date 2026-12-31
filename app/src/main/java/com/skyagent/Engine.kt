@@ -11,7 +11,8 @@ interface Engine {
     val modelName: String
 
     /** Log P(candidate | prompt) for every candidate, in the order given. */
-    fun score(prompt: String, candidates: List<String>): DoubleArray
+    /** The score of each candidate, or null when the engine could not read the prompt at all. */
+    fun score(prompt: String, candidates: List<String>): DoubleArray?
 
     fun generate(prompt: String, maxTokens: Int = 256): String
 

@@ -27,10 +27,12 @@ class LlamaEngine(
     }
 
     @Synchronized
-    override fun score(prompt: String, candidates: List<String>): DoubleArray {
+    override fun score(prompt: String, candidates: List<String>): DoubleArray? {
         check(ready) { "Load a model first" }
         require(candidates.isNotEmpty()) { "No candidates to score" }
-        val scores = nativeScore(handle, prompt, candidates.toTypedArray())
+        // null means the engine refused the prompt. Returning zeros here would turn a
+        // refusal into a 1/N guess that the threshold vetoes, which looks like caution.
+        val scores = nativeScore(handle, prompt, candidates.toTypedArray()) ?: return null
         check(scores.size == candidates.size) {
             lastError().ifBlank { "Scoring returned ${scores.size} of ${candidates.size} scores" }
         }
@@ -73,7 +75,7 @@ class LlamaEngine(
         @JvmStatic private external fun nativeBackendInit()
         @JvmStatic private external fun nativeLoad(path: String, contextTokens: Int, threads: Int): Long
         @JvmStatic private external fun nativeFree(handle: Long)
-        @JvmStatic private external fun nativeScore(handle: Long, prompt: String, candidates: Array<String>): DoubleArray
+        @JvmStatic private external fun nativeScore(handle: Long, prompt: String, candidates: Array<String>): DoubleArray?
         @JvmStatic private external fun nativeGenerate(handle: Long, prompt: String, maxTokens: Int): String
         @JvmStatic private external fun nativeTokenCount(handle: Long, text: String): Int
         @JvmStatic private external fun nativeLastError(): String
