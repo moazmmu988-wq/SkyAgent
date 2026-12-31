@@ -42,6 +42,8 @@ class AgentAccessibilityService : AccessibilityService() {
         val cls: String,
         val res: String,
         val text: String,
+        /** What the element says, children included: a list row keeps its words inside it. */
+        val label: String,
         val left: Int,
         val top: Int,
         val right: Int,
@@ -55,8 +57,9 @@ class AgentAccessibilityService : AccessibilityService() {
         return Target(
             pkg = n.packageName?.toString().orEmpty(),
             cls = n.className?.toString().orEmpty(),
-            res = n.viewIdResourceName.orEmpty(),
+            res = n.viewIdResourceName?.substringAfter('/').orEmpty(),
             text = n.text?.toString().orEmpty(),
+            label = wordsOf(n),
             left = r.left, top = r.top, right = r.right, bottom = r.bottom,
         )
     }
@@ -68,15 +71,19 @@ class AgentAccessibilityService : AccessibilityService() {
             val r = Rect().also { n.getBoundsInScreen(it) }
             n.packageName?.toString().orEmpty() == t.pkg &&
                 n.className?.toString().orEmpty() == t.cls &&
-                (t.res.isEmpty() || n.viewIdResourceName.orEmpty() == t.res) &&
+                (t.res.isEmpty() || n.viewIdResourceName?.substringAfter('/').orEmpty() == t.res) &&
+                (t.label.isEmpty() || wordsOf(n) == t.label) &&
                 (t.text.isEmpty() || n.text?.toString().orEmpty() == t.text) &&
                 r.width() > 0 && r.height() > 0
         }
         if (candidates.isEmpty()) return null
-        return candidates.firstOrNull { n ->
+        candidates.firstOrNull { n ->
             val r = Rect().also { n.getBoundsInScreen(it) }
             r.left == t.left && r.top == t.top && r.right == t.right && r.bottom == t.bottom
-        } ?: candidates.first()
+        }?.let { return it }
+        // Same identity, moved on the screen: only good enough when the identity says something.
+        // With no words and no resource id, "same class in the same app" is not an identity.
+        return if (t.label.isNotEmpty() || t.res.isNotEmpty()) candidates.first() else null
     }
 
     /** True when a press at this rect would land somewhere real on the screen. */

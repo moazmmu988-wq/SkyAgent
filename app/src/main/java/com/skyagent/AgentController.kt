@@ -86,7 +86,7 @@ object AgentController {
                         probe("$mode: could not capture \"$needle\"")
                         return@launch
                     }
-                    probe("$mode: captured \"${t.text}\" res=${t.res} bounds=${t.left},${t.top},${t.right},${t.bottom}")
+                    probe("$mode: captured \"${t.label}\" res=${t.res} bounds=${t.left},${t.top},${t.right},${t.bottom}")
                     service.centre(t)?.let { service.pointAt(it) }
                     when (mode) {
                         "aim" -> probe("aim: " + service.pressTarget(t))
