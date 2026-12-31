@@ -70,7 +70,7 @@ object AgentController {
             val raw = withContext(Dispatchers.Default) {
                 LlmEngine.generate(prompt(goal, history, screen))
             }
-            val action = parse(raw)
+            val action = parseAction(raw)
             if (action == null) {
                 say("Unreadable reply, retrying")
                 continue
@@ -134,12 +134,13 @@ PREVIOUS: ${history.joinToString("; ")}
 SCREEN: $screen
 """.trim()
 
-    /** Accepts clean JSON, or JSON wrapped in markdown or chatter. */
-    private fun parse(raw: String): JSONObject? {
-        val whole = raw.substring(raw.indexOf('{').coerceAtLeast(0))
-        val flat = Regex("\\{[^{}]*\\}").findAll(raw).map { it.value }
-        return (sequenceOf(whole) + flat)
-            .mapNotNull { runCatching { JSONObject(it) }.getOrNull() }
-            .firstOrNull { it.has("action") }
-    }
+}
+
+/** Accepts clean JSON, or JSON wrapped in markdown or chatter. */
+internal fun parseAction(raw: String): JSONObject? {
+    val whole = raw.substring(raw.indexOf('{').coerceAtLeast(0))
+    val flat = Regex("\\{[^{}]*\\}").findAll(raw).map { it.value }
+    return (sequenceOf(whole) + flat)
+        .mapNotNull { runCatching { JSONObject(it) }.getOrNull() }
+        .firstOrNull { it.has("action") }
 }

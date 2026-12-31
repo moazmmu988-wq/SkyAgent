@@ -41,4 +41,6 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | tail -1)
           [ -n "$BT" ] && "$BT/apksigner" verify --print-certs skyagent.apk | head -4 || true
           gh release view latest >/dev/null 2>&1 || gh release create latest --target "$GITHUB_SHA" --title latest --notes "Signed build"
+          # Only after a build that passed tests and lint: the tag follows the APK.
+          gh release edit latest --target "$GITHUB_SHA"
           gh release upload latest skyagent.apk --clobber
