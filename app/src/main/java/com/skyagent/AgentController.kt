@@ -138,7 +138,8 @@ object AgentController {
                         "$i:${a.text}=\"$label\""
                     }.joinToString(" | ") +
                     " scores=" + scores.joinToString(",") { String.format("%.3f", it) } +
-                    " chosen=" + (decision.action?.text ?: "none") +
+                    (if (decision.action != null) " chosen=" + decision.action.text
+                     else " top=" + decision.best.text + " (vetoed)") +
                     " chosenScore=" + String.format("%.3f", scores[candidates.indexOf(decision.best)]) +
                     " confidence=" + String.format("%.3f", decision.confidence),
             )
