@@ -139,6 +139,7 @@ object AgentController {
                     }.joinToString(" | ") +
                     " scores=" + scores.joinToString(",") { String.format("%.3f", it) } +
                     " chosen=" + (decision.action?.text ?: "none") +
+                    " chosenScore=" + String.format("%.3f", scores[candidates.indexOf(decision.best)]) +
                     " confidence=" + String.format("%.3f", decision.confidence),
             )
             // Probe only: the exact prompt the model was given, in chunks a logcat line can hold.

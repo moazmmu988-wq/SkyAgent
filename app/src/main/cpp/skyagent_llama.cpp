@@ -276,7 +276,11 @@ Java_com_skyagent_LlamaEngine_nativeScore(JNIEnv * env, jclass, jlong handle,
             log_softmax_inplace(row, n_vocab);
             total += row[(size_t) candidate[j]];
         }
-        scores[(size_t) c] = total;
+        // The sum grows with the length of the string, so a short candidate beats a
+        // better long one on arithmetic alone. Score the mean log-probability per token.
+        const double mean = total / (double) candidate.size();
+        scores[(size_t) c] = mean;
+        LOGI("candidate %d tokens=%d sum=%.3f mean=%.3f", (int) c, (int) candidate.size(), total, mean);
     }
 
     env->SetDoubleArrayRegion(result, 0, count, scores.data());
