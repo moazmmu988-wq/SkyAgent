@@ -49,13 +49,11 @@ jobs:
             rm -rf shots && mkdir -p shots
             adb shell uiautomator dump /sdcard/ui.xml
             adb pull /sdcard/ui.xml ui.xml
-            cp ui.xml shots/ui-before-tap.xml
-            adb shell input tap $(sed -n 's/.*text="Start floating control"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' ui.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}')
+            cp ui.xml shots/ui-before.xml
+            adb shell run-as com.skyagent am start-foreground-service -n com.skyagent/.OverlayService
             sleep 6
+            adb shell dumpsys activity services com.skyagent > shots/services.txt
             adb exec-out screencap -p > shots/01-own-screen.png
-            adb shell uiautomator dump /sdcard/ui2.xml
-            adb pull /sdcard/ui2.xml ui2.xml
-            cp ui2.xml shots/ui-after-tap.xml
             adb shell am start -a android.settings.SETTINGS
             sleep 6
             adb exec-out screencap -p > shots/02-settings.png
