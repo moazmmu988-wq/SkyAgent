@@ -168,10 +168,17 @@ class FramesTest {
             note("dumpsys=" + device.executeShellCommand("dumpsys accessibility | grep -iE 'Bound services|Enabled services' | head -4").trim())
         } else {
             val live = service
-            runBlocking {
-                withContext(Dispatchers.Main) { live.readScreen(1500) }
-                withContext(Dispatchers.Main) { live.point(0) }
-            }
+            // elements() fills the service's node list on this build; older builds used readScreen.
+            val elements = runCatching { live.elements() }
+                .recoverCatching {
+                    live.javaClass.getMethod("readScreen", Int::class.javaPrimitiveType)
+                        .invoke(live, 1500)
+                    emptyList<Any>()
+                }
+                .onFailure { note("screen read failed: $it") }
+                .getOrNull()
+            note("elements on screen: ${elements?.size}")
+            runBlocking { withContext(Dispatchers.Main) { live.point(0) } }
             pause(400)
             shot("06-cursor.png")
             val tap = CoroutineScope(Dispatchers.Main).launch { live.tapEffect() }
