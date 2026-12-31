@@ -3,6 +3,7 @@ package com.skyagent
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.SystemClock
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -22,6 +23,8 @@ import java.io.FileOutputStream
 /**
  * Walks the app on an emulator and saves a PNG of every screen the user meets.
  * Not shipped behaviour: it only drives the interface that is already there.
+ * Diagnostics go to notes.txt next to the PNGs, because the instrumentation
+ * stdout does not always reach the CI log.
  */
 @RunWith(AndroidJUnit4::class)
 class FramesTest {
@@ -31,6 +34,11 @@ class FramesTest {
     private val out by lazy { File(target.getExternalFilesDir(null), "frames").apply { mkdirs() } }
 
     private fun pause(ms: Long) = SystemClock.sleep(ms)
+
+    private fun note(line: String) {
+        println("FRAME $line")
+        File(out, "notes.txt").appendText(line + "\n")
+    }
 
     /** A slow emulator likes to throw "isn't responding" dialogs over everything. */
     private fun clearDialogs() {
@@ -51,7 +59,7 @@ class FramesTest {
         }
         val image = bmp ?: throw IllegalStateException("no screenshot for $name")
         FileOutputStream(File(out, name)).use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        println("FRAME saved $name ${image.width}x${image.height}")
+        note("saved $name ${image.width}x${image.height}")
     }
 
     private fun tapText(vararg texts: String): Boolean {
@@ -63,13 +71,18 @@ class FramesTest {
                 return true
             }
         }
-        println("FRAME no node matching ${texts.joinToString()}")
+        note("no node matching ${texts.joinToString()}")
         return false
     }
 
+    private fun overlayField() =
+        device.findObject(By.pkg("com.skyagent").clazz("android.widget.EditText"))
+
     @Test
     fun photographInterface() {
-        println("FRAME device ${device.productName} api ${android.os.Build.VERSION.SDK_INT}")
+        note("device ${device.productName} api ${android.os.Build.VERSION.SDK_INT}")
+        note("accessibility instance at start: ${AgentAccessibilityService.instance != null}")
+
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         pause(4000)
         clearDialogs()
@@ -77,7 +90,12 @@ class FramesTest {
 
         // The model import button opens the system file picker.
         if (tapText("Import .task", "Import a .gguf", "Import")) {
-            pause(2500)
+            val picker = device.wait(Until.hasObject(By.pkg("com.android.documentsui")), 8000)
+            note("file picker opened: $picker")
+            if (!picker) {
+                device.findObject(By.textContains("Import"))?.let { it.click(); pause(2500) }
+                note("picker after retry: " + device.hasObject(By.pkg("com.android.documentsui")))
+            }
             shot("02-model-import.png")
             device.pressBack()
             pause(1500)
@@ -99,43 +117,51 @@ class FramesTest {
         device.pressBack(); pause(1000)
         device.pressBack(); pause(1500)
 
-        // The floating control panel, over another app. Started from the activity so the
-        // app is genuinely in the foreground and the foreground service is allowed to start.
+        // The floating control panel, over another app.
+        runCatching { scenario.moveToState(Lifecycle.State.RESUMED) }
+            .onFailure { note("moveToState failed: $it") }
+        pause(1500)
         val started = runCatching {
             scenario.onActivity { it.startForegroundService(Intent(it, OverlayService::class.java)) }
-        }.onFailure { println("FRAME overlay start failed: $it") }.isSuccess
-        pause(2500)
+        }.onFailure { note("overlay start threw: $it") }.isSuccess
+        note("overlay start called=$started")
+        pause(3000)
+        var panel = overlayField()
+        if (panel == null) {
+            note("no panel after in-process start; trying shell")
+            note("shell: " + device.executeShellCommand("am start-foreground-service -n com.skyagent/.OverlayService").take(300))
+            pause(3000)
+            panel = overlayField()
+        }
+        note("panel visible: ${panel != null}")
         device.executeShellCommand("am start -a android.settings.SETTINGS")
         pause(3500)
         clearDialogs()
-        runCatching {
-            device.findObject(By.pkg("com.skyagent").clazz("android.widget.EditText"))
-                ?.text = "افتح الساعة"
-        }.onFailure { println("FRAME goal text failed: $it") }
+        runCatching { overlayField()?.text = "افتح الساعة" }
+            .onFailure { note("goal text failed: $it") }
         pause(1200)
         shot("05-overlay.png")
-        println("FRAME overlay service started=$started")
 
         // The pointer the agent draws over the app it is working in.
         var service = AgentAccessibilityService.instance
         var waited = 0L
-        while (service == null && waited < 20000) {
+        while (service == null && waited < 25000) {
             pause(1000)
             waited += 1000
             service = AgentAccessibilityService.instance
         }
+        note("accessibility instance: ${service != null} after ${waited}ms")
         if (service == null) {
-            println("FRAME accessibility service never connected")
-            println("FRAME enabled=" + device.executeShellCommand("settings get secure enabled_accessibility_services"))
-            println("FRAME dumpsys=" + device.executeShellCommand("dumpsys accessibility").take(3000))
+            note("enabled=" + device.executeShellCommand("settings get secure enabled_accessibility_services").trim())
+            note("dumpsys=" + device.executeShellCommand("dumpsys accessibility | grep -iE 'Bound services|Enabled services' | head -4").trim())
         } else {
+            val live = service
             runBlocking {
-                withContext(Dispatchers.Main) { service!!.readScreen(1500) }
-                withContext(Dispatchers.Main) { service!!.point(0) }
+                withContext(Dispatchers.Main) { live.readScreen(1500) }
+                withContext(Dispatchers.Main) { live.point(0) }
             }
             pause(400)
             shot("06-cursor.png")
-            val live = service!!
             val tap = CoroutineScope(Dispatchers.Main).launch { live.tapEffect() }
             pause(100)
             shot("07-cursor-tap.png")
