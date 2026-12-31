@@ -68,15 +68,13 @@ jobs:
             # are written down by the run itself: the accessibility service was bound, and the
             # model picker opened. A run where either is false is red, because five pictures of
             # the app's own screens are not evidence that anything was pressed.
-            NOTES=$(find frames -name notes.txt | head -1)
             # The dump taken after the test cannot show a binding: instrumentation tears the
             # process down, so the service is gone by then. The test records what it saw live.
-            grep -q 'accessibility instance=true' "$NOTES" \
-              || { echo "::error::the accessibility service was never bound, so no press could happen"; exit 1; }
-            grep -q 'pressed=true' "$NOTES" \
-              || { echo "::error::the pointer never pressed anything"; exit 1; }
-            grep -q 'file picker opened: true' "$NOTES" \
-              || { echo "::error::the model picker never opened"; exit 1; }
+            # One line per check: this script is handed to sh a line at a time, so a variable or a
+            # trailing backslash does not survive to the next line.
+            find frames -name notes.txt -exec grep -q 'accessibility instance=true' {} \; || { echo "::error::the accessibility service was never bound, so no press could happen"; exit 1; }
+            find frames -name notes.txt -exec grep -q 'pressed=true' {} \; || { echo "::error::the pointer never pressed anything"; exit 1; }
+            find frames -name notes.txt -exec grep -q 'file picker opened: true' {} \; || { echo "::error::the model picker never opened"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
