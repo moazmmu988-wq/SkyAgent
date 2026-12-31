@@ -30,8 +30,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -53,15 +55,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val store = ModelStore(applicationContext)
         setContent {
+            LaunchedEffect(Unit) { store.refresh() }
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                Surface(Modifier.fillMaxSize()) { key(resumes) { Home() } }
+                Surface(Modifier.fillMaxSize()) { key(resumes) { Home(store) } }
             }
         }
     }
 
     @Composable
-    private fun Home() {
+    private fun Home(store: ModelStore) {
         val status by LlmEngine.status.collectAsState()
         val accessibility = AgentAccessibilityService.instance != null
         val overlay = Settings.canDrawOverlays(this)
@@ -76,6 +80,7 @@ class MainActivity : ComponentActivity() {
             Button({ pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.import_model))
             }
+            ModelPicker(store)
             OutlinedButton({ LlmEngine.load(applicationContext) }, Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.load_saved))
             }

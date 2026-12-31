@@ -65,7 +65,7 @@ class FramesTest {
         shot("01-home.png")
 
         // The model import button opens the system file picker.
-        if (tapText("Import .task")) {
+        if (tapText("Import a .gguf")) {
             pause(2500)
             shot("02-model-import.png")
             device.pressBack()
@@ -105,8 +105,8 @@ class FramesTest {
             println("FRAME accessibility service is not connected")
         } else {
             runBlocking {
-                withContext(Dispatchers.Main) { service.readScreen(1500) }
-                withContext(Dispatchers.Main) { service.point(0) }
+                withContext(Dispatchers.Main) { service.elements() }
+                withContext(Dispatchers.Main) { service.point(1) }
             }
             pause(400)
             shot("06-cursor.png")

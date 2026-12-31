@@ -14,6 +14,16 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.10.2' }
+      # The engine is compiled from source, so the runner needs the NDK that
+      # gradle requests. Preinstalled images usually have a different version.
+      - name: Android NDK
+        run: |
+          set -e
+          SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          if [ ! -d "$SDK/ndk/27.2.12479018" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" > /dev/null
+          fi
+          ls "$SDK/ndk"
       # Same signing key between builds, so updates install over the old app.
       # The keystore itself is a repository secret, never a file in the repo.
       - name: Write signing key

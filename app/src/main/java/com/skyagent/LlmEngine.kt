@@ -4,8 +4,6 @@ import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import com.google.mediapipe.tasks.genai.llminference.LlmInference
-import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -14,15 +12,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 
-object LlmEngine {
+/**
+ * The model the app is holding, and how it gets loaded. This keeps the surface
+ * the screens already use (status, ready, load) and hands the actual work to
+ * whichever [Engine] is loaded - today always llama.cpp.
+ */
+object LlmEngine : Engine {
     val status = MutableStateFlow("No model loaded")
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
-    private var llm: LlmInference? = null
-    private var name = ""
-    var maxTokens = 1280
-        private set
-    val ready get() = llm != null
+    private var impl: Engine? = null
+
+    override val ready: Boolean get() = impl?.ready == true
+    override val modelName: String get() = impl?.modelName.orEmpty()
 
     /** With a uri: copies the model into private storage first. Without: loads the saved copy. */
     fun load(context: Context, uri: Uri? = null) {
@@ -44,7 +47,7 @@ object LlmEngine {
         val picked = context.contentResolver
             .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }.orEmpty()
-        require(picked.endsWith(".task") || picked.endsWith(".bin")) { "Pick a .task or .bin file" }
+        require(picked.endsWith(".gguf")) { "Pick a .gguf model file" }
         release()
         dir.deleteRecursively()
         dir.mkdirs()
@@ -58,8 +61,8 @@ object LlmEngine {
 
     @Synchronized
     private fun release() {
-        llm?.close()
-        llm = null
+        impl?.close()
+        impl = null
     }
 
     @Synchronized
@@ -67,52 +70,26 @@ object LlmEngine {
         release()
         val memory = ActivityManager.MemoryInfo()
         context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
-        require(memory.availMem > file.length() + (400L shl 20)) {
+        require(memory.availMem > file.length() + (500L shl 20)) {
             "Only ${memory.availMem shr 20} MB RAM free. Close apps or use a smaller model"
         }
         status.value = "Loading ${file.name}…"
-        name = file.name.lowercase()
-        maxTokens = Regex("ekv(\\d+)").find(name)?.groupValues?.get(1)?.toInt() ?: 1280
-
-        fun create(backend: LlmInference.Backend) = LlmInference.createFromOptions(
-            context,
-            LlmInference.LlmInferenceOptions.builder()
-                .setModelPath(file.absolutePath)
-                .setMaxTokens(maxTokens)
-                .setPreferredBackend(backend)
-                .build()
-        )
-
-        var used = "GPU"
-        llm = try {
-            create(LlmInference.Backend.GPU)
-        } catch (e: Exception) {
-            used = "CPU"
-            create(LlmInference.Backend.CPU)
+        impl = LlamaEngine(file)
+        val calibration = Selector.calibration(file.name)
+        status.value = buildString {
+            append("Ready: ${file.name}")
+            if (!calibration.calibrated) append(" (uncalibrated, expect unsure steps)")
         }
-        status.value = "Ready on $used: ${file.name}"
     }
 
     @Synchronized
-    fun generate(prompt: String): String {
-        val engine = checkNotNull(llm) { "Load a model first" }
-        val wrapped = when {
-            "gemma" in name -> "<start_of_turn>user\n$prompt<end_of_turn>\n<start_of_turn>model\n"
-            "qwen" in name -> "<|im_start|>user\n$prompt<|im_end|>\n<|im_start|>assistant\n"
-            else -> prompt
-        }
-        val session = LlmInferenceSession.createFromOptions(
-            engine,
-            LlmInferenceSession.LlmInferenceSessionOptions.builder()
-                .setTopK(1)
-                .setTemperature(0.1f)
-                .build()
-        )
-        return try {
-            session.addQueryChunk(wrapped)
-            session.generateResponse()
-        } finally {
-            session.close()
-        }
-    }
+    override fun score(prompt: String, candidates: List<String>): DoubleArray =
+        checkNotNull(impl) { "Load a model first" }.score(prompt, candidates)
+
+    @Synchronized
+    override fun generate(prompt: String, maxTokens: Int): String =
+        checkNotNull(impl) { "Load a model first" }.generate(prompt, maxTokens)
+
+    @Synchronized
+    override fun close() = release()
 }

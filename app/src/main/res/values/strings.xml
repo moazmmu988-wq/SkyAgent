@@ -3,7 +3,7 @@
     <string name="app_name">SkyAgent</string>
     <string name="a11y_desc">Reads the screen and taps or types for you, only while a goal you started is running. Everything stays on this phone.</string>
     <string name="model_title">Local model</string>
-    <string name="import_model">Import .task or .bin model</string>
+    <string name="import_model">Import a .gguf model file</string>
     <string name="load_saved">Load saved model</string>
     <string name="permissions_title">Permissions</string>
     <string name="perm_accessibility">Accessibility service</string>

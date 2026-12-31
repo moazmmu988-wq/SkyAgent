@@ -1,18 +1,59 @@
 # SkyAgent
 
-An on-device Android screen agent. A local LLM reads the screen and acts on it. The app has no `INTERNET` permission.
+An on-device Android screen agent. A local LLM reads the screen and acts on it.
+The model runs inside the app; the only network use is downloading a model file
+the user asked for.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  M[MainActivity: model + permissions] --> L[LlmEngine: MediaPipe, GPU then CPU]
+  M[MainActivity: model list + download + permissions] --> L[LlmEngine: llama.cpp in-process]
   O[OverlayService: goal, log, STOP, Allow] --> C[AgentController]
-  A[AgentAccessibilityService] -- screen JSON --> C
-  C -- prompt --> L
-  L -- one JSON action --> C
-  C -- click, type, scroll, back, home --> A
+  A[AgentAccessibilityService] -- screen elements --> C
+  C -- prompt + allowed actions --> S[Selector: scores, threshold]
+  S --> L
+  L -- log P of each action --> S
+  S -- one allowed action, or a question --> C
+  C -- click, type, scroll, back, home, open app --> A
+  C -- did the screen change? --> A
 ```
+
+### The engine
+
+llama.cpp is compiled from source into the APK by CMake (`app/src/main/cpp`), so
+there is no NDK build step to run by hand and no server process. The version is
+pinned in `app/src/main/cpp/CMakeLists.txt` and the tarball is checked against its
+sha256 at build time:
+
+| What | Value |
+|---|---|
+| llama.cpp | `v1.2.0` |
+| tarball sha256 | `37b7738ab4410424bc0534720c39b9cfd0157f2ee99f971b2428f512c386f895` |
+| ABIs | `arm64-v8a` for the phone, `x86_64` only for the emulator run |
+
+A checkout under `third_party/llama.cpp` is used instead of the download when it
+exists, which is what you want if you are working on the engine itself.
+
+### Why scoring, not generation
+
+A small model asked to write JSON writes garbage. So the app never asks for text:
+it builds the list of actions that make sense on this screen, and asks the model
+only *which one*. Every candidate is scored by log-likelihood, turned into
+probabilities with the temperature the model was calibrated at, and taken only if
+the top one clears the published threshold. Below it, the step goes to the user.
+
+That is the design of [Andy-Select v2 2B](https://huggingface.co/corbanyax/andy-select-v2-2b-GGUF)
+(Apache-2.0), which the app ships as its default model, and the prompt in
+`ActionPrompt.kt` is a port of its `andy_select.py`, checked against the original
+by a unit test.
+
+### What a step costs
+
+One prompt (the goal, six steps of history, up to 80 screen elements and the
+allowed actions) plus a short continuation per candidate. The prompt is evaluated
+once per step and its state restored for each candidate, because the model's
+linear-attention layers cannot be rewound token by token.
 
 ## Build from an Android phone (Termux)
 

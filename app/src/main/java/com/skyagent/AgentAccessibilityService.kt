@@ -3,14 +3,13 @@ package com.skyagent
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
-import org.json.JSONArray
-import org.json.JSONObject
 
 class AgentAccessibilityService : AccessibilityService() {
     companion object {
@@ -18,7 +17,7 @@ class AgentAccessibilityService : AccessibilityService() {
             private set
     }
 
-    private var nodes: List<AccessibilityNodeInfo> = emptyList()
+    private var nodes: Map<Int, AccessibilityNodeInfo> = emptyMap()
     private val cursor by lazy { CursorOverlay(this) }
 
     /** Moves the visible pointer onto element [id]. */
@@ -47,34 +46,87 @@ class AgentAccessibilityService : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
-    /** Compact JSON of the front app's useful elements, capped at about [limit] characters. */
-    fun readScreen(limit: Int): String {
-        val found = mutableListOf<AccessibilityNodeInfo>()
-        val out = JSONArray()
-        var size = 0
-        fun walk(n: AccessibilityNodeInfo) {
-            val text = if (n.isPassword) "" else n.text?.toString().orEmpty().take(40)
-            val desc = n.contentDescription?.toString().orEmpty().take(40)
-            val useful = n.isClickable || n.isEditable || text.isNotEmpty() || desc.isNotEmpty()
-            if (n.isVisibleToUser && useful && size < limit) {
+    /**
+     * Every element on the front app's screen that an action could target or that
+     * carries a label, numbered from 1 in screen order. Numbering restarts on every
+     * read, so an id means nothing after the next call.
+     */
+    fun elements(): List<Element> {
+        val found = LinkedHashMap<Int, AccessibilityNodeInfo>()
+        val out = ArrayList<Element>()
+        var count = 0
+
+        fun walk(n: AccessibilityNodeInfo, depth: Int) {
+            val text = if (n.isPassword) "" else n.text?.toString().orEmpty()
+            val desc = n.contentDescription?.toString().orEmpty()
+            val hint = if (n.isEditable) n.hintText?.toString().orEmpty() else ""
+            val clickable = n.isClickable
+            val editable = n.isEditable
+            val scrollable = n.isScrollable
+            val useful = clickable || editable || scrollable || text.isNotEmpty() ||
+                desc.isNotEmpty() || hint.isNotEmpty()
+
+            if (n.isVisibleToUser && useful) {
                 val r = Rect().also { n.getBoundsInScreen(it) }
-                val item = JSONObject()
-                    .put("id", found.size)
-                    .put("class", n.className?.toString().orEmpty().substringAfterLast('.'))
-                if (text.isNotEmpty()) item.put("text", text)
-                if (desc.isNotEmpty()) item.put("desc", desc)
-                if (n.isClickable) item.put("clickable", true)
-                if (n.isEditable) item.put("editable", true)
-                item.put("bounds", JSONArray(listOf(r.left, r.top, r.right, r.bottom)))
-                size += item.toString().length
-                out.put(item)
-                found.add(n)
+                if (r.width() > 0 && r.height() > 0) {
+                    count += 1
+                    val flags = buildSet {
+                        if (clickable) add("click")
+                        if (editable) add("edit")
+                        if (scrollable) add("scroll")
+                        if (n.isCheckable) add("check")
+                        if (n.isChecked) add("checked")
+                        if (n.isSelected) add("selected")
+                        if (n.isFocused) add("focused")
+                    }
+                    out.add(
+                        Element(
+                            id = count,
+                            cls = n.className?.toString().orEmpty().substringAfterLast('.'),
+                            text = text.take(200),
+                            desc = desc.take(200),
+                            hint = hint.take(80),
+                            res = n.viewIdResourceName?.substringAfter('/').orEmpty(),
+                            flags = flags,
+                            depth = depth,
+                            left = r.left, top = r.top, right = r.right, bottom = r.bottom,
+                        )
+                    )
+                    found[count] = n
+                }
             }
-            for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it) }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, depth + 1) }
         }
-        target()?.let { walk(it) }
+
+        target()?.let { walk(it, 0) }
         nodes = found
-        return out.toString()
+        return out
+    }
+
+    /** The package of the app the user is looking at. */
+    fun currentApp(): String = target()?.packageName?.toString().orEmpty()
+
+    /** Launcher entries, so a goal that names an app can offer opening it. */
+    fun launchableApps(): List<String> = apps
+
+    private val apps: List<String> by lazy {
+        val pm = packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            .mapNotNull { runCatching { it.loadLabel(pm)?.toString() }.getOrNull() }
+            .filter { it.isNotBlank() }
+            .distinct()
+    }
+
+    fun openApp(label: String): Boolean {
+        val pm = packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val match = pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            .firstOrNull { runCatching { it.loadLabel(pm)?.toString() }.getOrNull().equals(label, true) }
+            ?: return false
+        val launch = pm.getLaunchIntentForPackage(match.activityInfo.packageName) ?: return false
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { startActivity(launch) }.isSuccess
     }
 
     /** The front app window, never this app or its overlay. */
@@ -83,7 +135,7 @@ class AgentAccessibilityService : AccessibilityService() {
             .mapNotNull { it.root }
             .firstOrNull { it.packageName?.toString() != packageName }
 
-    private fun node(id: Int) = nodes.getOrNull(id)?.takeIf { it.refresh() }
+    private fun node(id: Int) = nodes[id]?.takeIf { it.refresh() }
 
     private fun clickable(n: AccessibilityNodeInfo) =
         generateSequence(n) { it.parent }.firstOrNull { it.isClickable }

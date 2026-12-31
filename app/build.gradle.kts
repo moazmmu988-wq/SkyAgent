@@ -12,16 +12,28 @@ val abis = (providers.gradleProperty("abis").orNull ?: "arm64-v8a")
 android {
     namespace = "com.skyagent"
     compileSdk = 35
+    // llama.cpp is compiled from source for each ABI by CMake; see src/main/cpp.
+    ndkVersion = "27.2.12479018"
     defaultConfig {
         applicationId = "com.skyagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
         ndk { abiFilters += abis }
+        externalNativeBuild {
+            cmake {
+                // The engine is a shared library inside the APK, not a server.
+                arguments += listOf("-DANDROID_STL=c++_shared")
+                cppFlags += listOf("-O2")
+            }
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
+    externalNativeBuild {
+        cmake { path = file("src/main/cpp/CMakeLists.txt") }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -57,10 +69,8 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
     implementation(libs.coroutines)
-    implementation(libs.mediapipe.genai)
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20240303")
 
     androidTestImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:core:1.6.1")
