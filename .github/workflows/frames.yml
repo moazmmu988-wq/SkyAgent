@@ -1,6 +1,11 @@
 name: Interface frames
 on:
   workflow_dispatch:
+    inputs:
+      screen:
+        required: true
+      goal:
+        required: true
 permissions:
   contents: read
 jobs:
@@ -37,8 +42,11 @@ jobs:
           ls -l hammer.gguf
           sha256sum hammer.gguf
       - name: Run on the emulator and photograph the interface
-        timeout-minutes: 18
+        timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SCREEN: ${{ inputs.screen }}
+          GOAL: ${{ inputs.goal }}
         with:
           api-level: 34
           target: google_apis
@@ -48,6 +56,7 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect
           script: |
             set -x
+            echo "screen=$SCREEN goal=$GOAL"
             adb install -r -t app/build/outputs/apk/debug/app-debug.apk
             adb shell appops set com.skyagent SYSTEM_ALERT_WINDOW allow
             adb shell settings put secure enabled_accessibility_services com.skyagent/com.skyagent.AgentAccessibilityService
@@ -65,7 +74,6 @@ jobs:
             timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null && cp u.xml frames/ui-load.xml || true
             adb shell input tap $(sed -n 's/.*text="Load saved model"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: Load saved model"
             sleep 25
-            adb exec-out screencap -p > frames/00-loaded.png
             adb shell input swipe 540 1900 540 700 300
             adb shell input swipe 540 1900 540 700 300
             adb shell input swipe 540 1900 540 700 300
@@ -73,39 +81,64 @@ jobs:
             timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null && cp u.xml frames/ui-start.xml || true
             adb shell input tap $(sed -n 's/.*text="Start floating control"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: Start floating control"
             sleep 8
-            adb shell am start -a android.intent.action.VIEW -d 'https://example.com' >/dev/null || true
+            case "$SCREEN" in launcher) adb shell input keyevent KEYCODE_HOME;; chrome) adb shell am start -a android.intent.action.VIEW -d 'https://example.com';; contacts) adb shell am start -n com.google.android.contacts/.activities.PeopleActivity;; settings) adb shell am start -a android.settings.SETTINGS;; esac
             sleep 10
-            adb exec-out screencap -p > frames/01-chrome-with-panel.png
+            adb shell dumpsys window | grep mCurrentFocus > frames/focus-before.txt
+            adb exec-out screencap -p > frames/00-screen.png
             adb shell input tap 540 340
             sleep 2
-            adb shell input text 'use%swithout%san%saccount'
+            adb shell input keyevent 123
+            adb shell input keyevent 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67
             sleep 2
-            adb exec-out screencap -p > frames/p0-typed.png
-            timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml frames/chrome-tree.xml || true
-            adb shell dumpsys accessibility > frames/a11y-dump.txt
+            adb shell input text "$GOAL"
+            sleep 2
+            adb exec-out screencap -p > frames/01-goal.png
             adb shell input tap 378 452
             sleep 30
             sleep 30
+            adb exec-out screencap -p > frames/f02-t60.png
             sleep 30
             sleep 30
+            adb exec-out screencap -p > frames/f04-t120.png
             sleep 30
             sleep 30
+            adb exec-out screencap -p > frames/f06-t180.png
             sleep 30
             sleep 30
-            adb exec-out screencap -p > frames/s08-t240.png
+            adb exec-out screencap -p > frames/f08-t240.png
             sleep 30
             sleep 30
+            adb exec-out screencap -p > frames/f10-t300.png
             sleep 30
             sleep 30
+            adb exec-out screencap -p > frames/f12-t360.png
             sleep 30
             sleep 30
-            adb exec-out screencap -p > frames/s14-t420.png
+            adb exec-out screencap -p > frames/f14-t420.png
             sleep 30
             sleep 30
+            adb exec-out screencap -p > frames/f16-t480.png
             sleep 30
             sleep 30
-            adb exec-out screencap -p > frames/s18-t540.png
-            timeout 30 adb shell uiautomator dump /sdcard/u2.xml >/dev/null && timeout 30 adb pull /sdcard/u2.xml frames/settings-tree.xml || true
+            adb exec-out screencap -p > frames/f18-t540.png
+            sleep 30
+            sleep 30
+            adb exec-out screencap -p > frames/f20-t600.png
+            sleep 30
+            sleep 30
+            adb exec-out screencap -p > frames/f22-t660.png
+            sleep 30
+            sleep 30
+            adb exec-out screencap -p > frames/f24-t720.png
+            sleep 30
+            sleep 30
+            adb exec-out screencap -p > frames/f26-t780.png
+            sleep 30
+            sleep 30
+            adb exec-out screencap -p > frames/f28-t840.png
+            sleep 30
+            sleep 30
+            adb exec-out screencap -p > frames/f30-t900.png
             adb shell dumpsys window | grep mCurrentFocus > frames/focus-after.txt
             adb logcat -d -v threadtime > frames/logcat.txt
             ls -l frames
