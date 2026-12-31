@@ -72,9 +72,11 @@ jobs:
             # process down, so the service is gone by then. The test records what it saw live.
             # One line per check: this script is handed to sh a line at a time, so a variable or a
             # trailing backslash does not survive to the next line.
-            find frames -name notes.txt -exec grep -q 'accessibility instance=true' {} \; || { echo "::error::the accessibility service was never bound, so no press could happen"; exit 1; }
-            find frames -name notes.txt -exec grep -q 'pressed=true' {} \; || { echo "::error::the pointer never pressed anything"; exit 1; }
-            find frames -name notes.txt -exec grep -q 'file picker opened: true' {} \; || { echo "::error::the model picker never opened"; exit 1; }
+            # `find -exec` reports find's own status, not grep's, so a failing check would pass:
+            # the pattern is read through command substitution, on the same line, instead.
+            grep -q 'accessibility instance=true' "$(find frames -name notes.txt | head -1)" || { echo "::error::the accessibility service was never bound, so no press could happen"; exit 1; }
+            grep -q 'pressed=true' "$(find frames -name notes.txt | head -1)" || { echo "::error::the pointer never pressed anything"; exit 1; }
+            grep -q 'file picker opened: true' "$(find frames -name notes.txt | head -1)" || { echo "::error::the model picker never opened"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
