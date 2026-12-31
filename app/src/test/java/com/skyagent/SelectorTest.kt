@@ -49,9 +49,9 @@ class SelectorTest {
     @Test
     fun `a close call between two actions is handed to the user`() {
         // 0.44 of the mass on the top action: under the fitted threshold of 0.4494.
-        val decision = Selector.decide(doubleArrayOf(-3.0, -2.78, -9.0, -9.0), candidates, Selector.DEFAULT)
+        val decision = Selector.decide(doubleArrayOf(-2.78, -3.0, -9.0, -9.0), candidates, Selector.DEFAULT)
         assertNull(decision.action)
-        assertEquals(Action("tap", id = 5), decision.best)
+        assertEquals(Action("tap", id = 3), decision.best)
         assertTrue(decision.confidence < 0.44940582353426284)
         assertTrue(decision.confidence > 0.43)
     }

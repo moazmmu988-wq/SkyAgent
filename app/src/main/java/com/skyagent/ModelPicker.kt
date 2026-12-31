@@ -2,6 +2,7 @@ package com.skyagent
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -9,6 +10,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -24,9 +26,24 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun ModelPicker(store: ModelStore) {
     val statuses by store.statuses.collectAsState()
+    val online by store.online.collectAsState()
     val free = remember(statuses) { store.freeBytes() }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            if (online) "Downloader on. The network is used for one thing: fetching a model file " +
+                "from huggingface.co. Nothing else in the app opens a connection."
+            else "Offline. The model runs on this phone and nothing leaves it. The downloader is off " +
+                "until you switch it on for another model.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Switch(checked = online, onCheckedChange = { store.setOnline(it) })
+            Text(if (online) "Downloader" else "Downloader off", style = MaterialTheme.typography.bodySmall)
+        }
         for (option in ModelCatalog.options) {
             val status = statuses[option.id] ?: ModelStore.Status(ModelStore.State.ABSENT)
             HorizontalDivider()
@@ -69,13 +86,21 @@ fun ModelPicker(store: ModelStore) {
                     val resume = status.bytes > 0
                     Text(
                         "Downloading this leaves ${ModelStore.gb(free - option.sizeBytes)} free " +
-                            "of the ${ModelStore.gb(free)} on this phone.",
+                            "of the ${ModelStore.gb(free)} on this phone. Needs about " +
+                            "${ModelStore.gb(maxOf(2L shl 30, option.sizeBytes + (300L shl 20)))} free to start.",
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    Button(onClick = { store.download(option) }, modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { store.download(option) },
+                        enabled = online,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text(
-                            if (resume) "Resume (${ModelStore.gb(status.bytes)} already here)"
-                            else "Download ${ModelStore.gb(option.sizeBytes)}"
+                            when {
+                                !online -> "Switch the downloader on to download this"
+                                resume -> "Resume (${ModelStore.gb(status.bytes)} already here)"
+                                else -> "Download ${ModelStore.gb(option.sizeBytes)}"
+                            }
                         )
                     }
                 }

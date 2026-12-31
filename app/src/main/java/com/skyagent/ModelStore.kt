@@ -2,6 +2,7 @@ package com.skyagent
 
 import android.content.Context
 import android.os.StatFs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,6 +34,16 @@ class ModelStore(private val context: Context) {
 
     val statuses = MutableStateFlow<Map<String, Status>>(emptyMap())
 
+    private val prefs = context.getSharedPreferences("skyagent", Context.MODE_PRIVATE)
+
+    /**
+     * Whether the downloader may use the network. It is on until a model lands
+     * and verifies, then the app closes it: from that moment nothing in the app
+     * opens a connection, because the only network code there is refuses to run.
+     * The switch in the model list is the one way back on.
+     */
+    val online = MutableStateFlow(prefs.getBoolean(KEY_ONLINE, true))
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private var running: String? = null
@@ -57,6 +68,11 @@ class ModelStore(private val context: Context) {
         statuses.value = statuses.value.filterValues { it.state == State.DOWNLOADING || it.state == State.VERIFYING } + now
     }
 
+    fun setOnline(on: Boolean) {
+        prefs.edit().putBoolean(KEY_ONLINE, on).apply()
+        online.value = on
+    }
+
     fun freeBytes(): Long = runCatching {
         val stat = StatFs(dir.also { it.mkdirs() }.absolutePath)
         stat.availableBytes
@@ -64,10 +80,16 @@ class ModelStore(private val context: Context) {
 
     fun download(option: ModelOption) {
         if (running != null) return
+        if (!online.value) {
+            publish(option, Status(State.ABSENT, part(option).length(), option.sizeBytes, "The downloader is off"))
+            return
+        }
         running = option.id
         job = scope.launch {
             try {
                 fetch(option)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 publish(option, Status(State.FAILED, part(option).length(), option.sizeBytes, e.message ?: "Download failed"))
             } finally {
@@ -98,6 +120,7 @@ class ModelStore(private val context: Context) {
     }
 
     private suspend fun fetch(option: ModelOption) {
+        check(online.value) { "The downloader is off" }
         dir.mkdirs()
         val part = part(option)
         var have = part.length()
@@ -108,7 +131,8 @@ class ModelStore(private val context: Context) {
 
         val needed = option.sizeBytes - have
         val free = freeBytes()
-        val headroom = 300L shl 20
+        // Never start a download that would leave the phone without room to breathe.
+        val headroom = maxOf(2L shl 30, option.sizeBytes + (300L shl 20)) - option.sizeBytes
         if (free < needed + headroom) {
             throw IllegalStateException(
                 "Needs ${gb(needed + headroom)} free, this phone has ${gb(free)}. " +
@@ -145,6 +169,7 @@ class ModelStore(private val context: Context) {
                 var written = have
                 var lastReport = 0L
                 while (true) {
+                    check(online.value) { "The downloader was switched off" }
                     val read = input.read(buffer)
                     if (read < 0) break
                     out.write(buffer, 0, read)
@@ -170,6 +195,8 @@ class ModelStore(private val context: Context) {
         if (target.exists()) target.delete()
         check(part.renameTo(target)) { "Could not move the model into place" }
         publish(option, Status(State.READY, option.sizeBytes, option.sizeBytes))
+        // The model is here and verified: the downloader has done its job.
+        setOnline(false)
     }
 
     private fun sha256(file: File): String {
@@ -186,6 +213,8 @@ class ModelStore(private val context: Context) {
     }
 
     companion object {
+        private const val KEY_ONLINE = "downloader_on"
+
         fun gb(bytes: Long): String = String.format("%.2f GB", bytes / 1e9)
     }
 }
