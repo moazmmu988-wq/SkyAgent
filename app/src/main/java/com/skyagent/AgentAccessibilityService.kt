@@ -134,19 +134,41 @@ class AgentAccessibilityService : AccessibilityService() {
      * carries a label, numbered from 1 in screen order. Numbering restarts on every
      * read, so an id means nothing after the next call.
      */
+    /** The words on a node, or failing that the words of what is inside it. */
+    private fun wordsOf(n: AccessibilityNodeInfo): String {
+        val own = listOfNotNull(
+            if (n.isPassword) null else n.text?.toString(),
+            n.contentDescription?.toString()
+        )
+        val inside = ArrayList<String>()
+        fun walk(v: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 4 || inside.size > 12) return
+            listOfNotNull(
+                if (v.isPassword) null else v.text?.toString(),
+                v.contentDescription?.toString()
+            ).forEach { if (it.isNotBlank()) inside.add(it) }
+            for (i in 0 until v.childCount) v.getChild(i)?.let { walk(it, depth + 1) }
+        }
+        for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, 1) }
+        return ElementWords.label(own, inside, n.viewIdResourceName?.substringAfter('/').orEmpty())
+    }
+
     fun elements(): List<Element> {
         val found = LinkedHashMap<Int, AccessibilityNodeInfo>()
         val out = ArrayList<Element>()
         var count = 0
 
         fun walk(n: AccessibilityNodeInfo, depth: Int) {
-            val text = if (n.isPassword) "" else n.text?.toString().orEmpty()
+            val ownText = if (n.isPassword) "" else n.text?.toString().orEmpty()
             val desc = n.contentDescription?.toString().orEmpty()
+            // A row keeps its words in its children, so the element carries what the row says.
+            val text = wordsOf(n).ifBlank { ownText }
             val hint = if (n.isEditable) n.hintText?.toString().orEmpty() else ""
             val clickable = n.isClickable
             val editable = n.isEditable
             val scrollable = n.isScrollable
-            val useful = clickable || editable || scrollable || text.isNotEmpty() ||
+            // What counts as an element does not change: the row was already worth showing.
+            val useful = clickable || editable || scrollable || ownText.isNotEmpty() ||
                 desc.isNotEmpty() || hint.isNotEmpty()
 
             if (n.isVisibleToUser && useful) {
