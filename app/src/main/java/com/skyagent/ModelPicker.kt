@@ -28,6 +28,7 @@ fun ModelPicker(store: ModelStore) {
     val statuses by store.statuses.collectAsState()
     val online by store.online.collectAsState()
     val free = remember(statuses) { store.freeBytes() }
+    val freeRam = remember(statuses) { store.freeRam() }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
@@ -47,12 +48,20 @@ fun ModelPicker(store: ModelStore) {
         for (option in ModelCatalog.options) {
             val status = statuses[option.id] ?: ModelStore.Status(ModelStore.State.ABSENT)
             HorizontalDivider()
-            Text(option.title, style = MaterialTheme.typography.titleSmall)
+            Text("${option.title} · ${option.tag}", style = MaterialTheme.typography.titleSmall)
             Text(
-                "${ModelStore.gb(option.sizeBytes)} · ${option.license}",
+                "Storage ${ModelStore.gb(option.sizeBytes)} · " +
+                    "needs about ${ModelStore.gb(option.ramBytes)} of free memory · ${option.license}",
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(option.note, style = MaterialTheme.typography.bodySmall)
+            if (freeRam > 0 && freeRam < option.ramBytes) {
+                Text(
+                    "This phone has ${ModelStore.gb(freeRam)} free right now, so this one will " +
+                        "probably refuse to load. It can still be downloaded.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             when (status.state) {
                 ModelStore.State.READY -> {
                     Text("Ready on this phone", style = MaterialTheme.typography.bodySmall)

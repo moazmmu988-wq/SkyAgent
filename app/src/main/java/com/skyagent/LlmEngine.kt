@@ -70,8 +70,11 @@ object LlmEngine : Engine {
         release()
         val memory = ActivityManager.MemoryInfo()
         context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
-        require(memory.availMem > file.length() + (500L shl 20)) {
-            "Only ${memory.availMem shr 20} MB RAM free. Close apps or use a smaller model"
+        // Refuse before the load, with both numbers, instead of being killed mid-load.
+        val needs = file.length() + (512L shl 20)
+        require(memory.availMem > needs) {
+            "This model needs about ${gb(needs)} of free memory and the phone has " +
+                "${gb(memory.availMem)}. Close other apps, or use the Q4_K_M model."
         }
         status.value = "Loading ${file.name}…"
         impl = LlamaEngine(file)
@@ -92,4 +95,6 @@ object LlmEngine : Engine {
 
     @Synchronized
     override fun close() = release()
+
+    private fun gb(bytes: Long) = String.format("%.1f GB", bytes / 1e9)
 }

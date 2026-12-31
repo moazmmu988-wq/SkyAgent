@@ -73,6 +73,14 @@ class ModelStore(private val context: Context) {
         online.value = on
     }
 
+    /** Free memory right now, the number a load is checked against. */
+    fun freeRam(): Long = runCatching {
+        val info = android.app.ActivityManager.MemoryInfo()
+        (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager)
+            .getMemoryInfo(info)
+        info.availMem
+    }.getOrDefault(0L)
+
     fun freeBytes(): Long = runCatching {
         val stat = StatFs(dir.also { it.mkdirs() }.absolutePath)
         stat.availableBytes

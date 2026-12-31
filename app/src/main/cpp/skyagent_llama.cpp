@@ -163,8 +163,9 @@ Java_com_skyagent_LlamaEngine_nativeLoad(JNIEnv * env, jclass, jstring jpath, ji
 
     llama_model_params model_params = llama_model_default_params();
     model_params.n_gpu_layers = 0;
-    model_params.use_mmap = true;
-    model_params.use_mlock = false;
+    // v1.2.0 folds mmap/mlock into one load mode. Mapping the file keeps the
+    // weights out of the Java heap and lets the OS drop pages it needs back.
+    model_params.load_mode = LLAMA_LOAD_MODE_MMAP;
 
     llama_model * model = llama_model_load_from_file(model_path.c_str(), model_params);
     if (model == nullptr) {
