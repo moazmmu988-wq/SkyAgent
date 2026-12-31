@@ -69,7 +69,7 @@ object AgentController {
                     val service = AgentAccessibilityService.instance ?: error("Accessibility service is off")
                     val id = service.findId(needle)
                     if (id == null) {
-                        probe("$mode: nothing on screen says \"$needle\"")
+                        probe("$mode: nothing on screen says \"$needle\"; I see: " + service.screenLines())
                         return@launch
                     }
                     val t = service.capture(id)

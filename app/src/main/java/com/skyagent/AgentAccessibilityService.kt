@@ -142,7 +142,7 @@ class AgentAccessibilityService : AccessibilityService() {
         )
         val inside = ArrayList<String>()
         fun walk(v: AccessibilityNodeInfo, depth: Int) {
-            if (depth > 4 || inside.size > 12) return
+            if (depth > 8 || inside.size > 12) return
             listOfNotNull(
                 if (v.isPassword) null else v.text?.toString(),
                 v.contentDescription?.toString()
@@ -276,6 +276,12 @@ class AgentAccessibilityService : AccessibilityService() {
         walk(clickable(n) ?: n)
         return words.toString().trim()
     }
+
+    /** Probe only: what the screen looks like to the reader, so a miss can be explained. */
+    fun screenLines(limit: Int = 14): String =
+        elements().take(limit).joinToString(" ; ") {
+            "${it.id}|${it.cls}|${it.label.take(28)}|${it.flags.joinToString(",")}"
+        } + " ; total=" + elements().size
 
     /** Probe only: the id of the first clickable element whose words contain [needle]. */
     fun findId(needle: String): Int? =
