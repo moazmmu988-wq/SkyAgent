@@ -61,7 +61,7 @@ object AgentController {
         // Probe only: the executor with the model out of the loop. Each command names an
         // element, not a coordinate, so what is being tested is capture, locate and the
         // press guard - not the scorer.
-        Regex("^debugtap\\s+(aim|gone|empty)[:\\s]\\s*(.+)$").find(goal.trim())?.let { m ->
+        Regex("^(?:debugtap\\s+)?(aim|gone|empty)[:\\s]\\s*(.+)$").find(goal.trim())?.let { m ->
             val mode = m.groupValues[1]
             val needle = m.groupValues[2].trim()
             job = scope.launch {
