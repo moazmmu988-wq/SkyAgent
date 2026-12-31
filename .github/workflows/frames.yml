@@ -78,7 +78,7 @@ jobs:
             adb exec-out screencap -p > frames/01-chrome-with-panel.png
             adb shell input tap 540 340
             sleep 2
-            adb shell input text 'use%swithout%san%saccount'
+            adb shell input text 'open%sdisplay%ssettings'
             sleep 2
             adb exec-out screencap -p > frames/p0-typed.png
             timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml frames/chrome-tree.xml || true
@@ -88,21 +88,26 @@ jobs:
             sleep 30
             sleep 30
             sleep 30
-            adb exec-out screencap -p > frames/p04-t120.png
             sleep 30
             sleep 30
             sleep 30
             sleep 30
-            adb exec-out screencap -p > frames/p08-t240.png
+            adb exec-out screencap -p > frames/s08-t240.png
             sleep 30
             sleep 30
             sleep 30
             sleep 30
             sleep 30
             sleep 30
-            adb exec-out screencap -p > frames/p14-t420.png
-            adb logcat -d -v threadtime > frames/logcat.txt
+            adb exec-out screencap -p > frames/s14-t420.png
+            sleep 30
+            sleep 30
+            sleep 30
+            sleep 30
+            adb exec-out screencap -p > frames/s18-t540.png
+            timeout 30 adb shell uiautomator dump /sdcard/u2.xml >/dev/null && timeout 30 adb pull /sdcard/u2.xml frames/settings-tree.xml || true
             adb shell dumpsys window | grep mCurrentFocus > frames/focus-after.txt
+            adb logcat -d -v threadtime > frames/logcat.txt
             ls -l frames
       - uses: actions/upload-artifact@v4
         if: always()
