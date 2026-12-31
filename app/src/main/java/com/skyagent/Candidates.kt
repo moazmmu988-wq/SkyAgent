@@ -6,12 +6,15 @@ data class Action(
     val id: Int? = null,
     val dir: String? = null,
     val app: String? = null,
+    /** The element's own words, so a tap candidate names what it taps. */
+    val name: String? = null,
 ) {
     /** Compact JSON with the key order the model was trained on: op, id, dir, app. */
     val text: String
         get() = buildString {
             append("{\"op\":").append(Json.quote(op))
             if (id != null) append(",\"id\":").append(id)
+            if (name != null) append(",\"text\":").append(Json.quote(name))
             if (dir != null) append(",\"dir\":").append(Json.quote(dir))
             if (app != null) append(",\"app\":").append(Json.quote(app))
             append('}')
@@ -43,8 +46,8 @@ object Candidates {
     ): List<Action> {
         val targets = mutableListOf<Action>()
         for (e in elements) {
-            if (e.clickable) targets.add(Action("tap", id = e.id))
-            if (e.editable) targets.add(Action("type", id = e.id))
+            if (e.clickable) targets.add(Action("tap", id = e.id, name = ActionPrompt.clip(e.label)))
+            if (e.editable) targets.add(Action("type", id = e.id, name = ActionPrompt.clip(e.label)))
         }
         targets.add(Action("scroll", dir = "up"))
         targets.add(Action("scroll", dir = "down"))
