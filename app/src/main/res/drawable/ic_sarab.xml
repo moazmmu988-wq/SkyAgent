@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The mark: a pointed arch over its own reflection.
+
+  A mirage is something you see that is not there, so the mark is an arch and the arch in the
+  water beneath it. The arch is two cubics with a corner at the apex — masonry, not a glow — and
+  the reflection is the same curve, flatter and dimmer, because that is what water does to a
+  thing that is not really standing there.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:name="reflection"
+        android:pathData="M145.92,389.12 C149.22,449.5 218.57,500.6 256,505.24 C293.43,500.6 362.78,449.5 366.08,389.12"
+        android:strokeColor="#66B08D57"
+        android:strokeWidth="4"
+        android:strokeLineCap="round" />
+    <path
+        android:name="arch"
+        android:pathData="M145.92,389.12 C149.22,245.35 218.57,123.7 256,112.64 C293.43,123.7 362.78,245.35 366.08,389.12"
+        android:strokeColor="#FFB08D57"
+        android:strokeWidth="7"
+        android:strokeLineCap="round" />
+    <path
+        android:name="water"
+        android:pathData="M126.11,389.12 L385.89,389.12"
+        android:strokeColor="#D9D4B07A"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+</vector>

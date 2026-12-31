@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  سراب — the three colours, and the one that is only ever danger.
+
+  The palette is a mirage read as an object: ink on old paper, brass for the metal that catches
+  the light, milk for the words. Nothing glows. If a screen needs a fourth colour to work, the
+  screen is wrong before the palette is.
+-->
+<resources>
+    <!-- حِبر — the ground -->
+    <color name="sarab_ink">#FF12100E</color>
+    <color name="sarab_ink_raised">#FF1B1815</color>
+    <color name="sarab_ink_line">#FF2A251F</color>
+
+    <!-- نُحاس — the metal: edges, the mark, the one accent -->
+    <color name="sarab_brass">#FFB08D57</color>
+    <color name="sarab_brass_high">#FFD4B07A</color>
+    <color name="sarab_brass_low">#FF8A6B3F</color>
+
+    <!-- لَبَن — the words -->
+    <color name="sarab_milk">#FFE8DCC3</color>
+    <color name="sarab_milk_dim">#FF9A8F7B</color>
+
+    <!-- صدأ — stop, and danger. Never decoration. -->
+    <color name="sarab_rust">#FF9B4A2F</color>
+</resources>

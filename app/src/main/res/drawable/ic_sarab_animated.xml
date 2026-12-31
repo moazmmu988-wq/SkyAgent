@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_sarab_draw">
+    <target android:name="arch" android:animation="@anim/sarab_arch_draw" />
+    <target android:name="water" android:animation="@anim/sarab_water_draw" />
+    <target android:name="reflection" android:animation="@anim/sarab_reflection_in" />
+</animated-vector>

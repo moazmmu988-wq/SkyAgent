@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SkyAgent</string>
+    <string name="app_name">سراب</string>
     <string name="a11y_desc">Reads the screen and taps or types for you, only while a goal you started is running. Everything stays on this phone.</string>
     <string name="model_title">Local model</string>
     <string name="import_model">Import .task or .bin model</string>
