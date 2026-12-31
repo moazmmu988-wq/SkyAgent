@@ -26,6 +26,11 @@ class ElementWordsTest {
     }
 
     @Test
+    fun `a row that says the same thing twice says it once`() {
+        assertEquals("Gmail", ElementWords.label(emptyList(), listOf("Gmail", "Gmail"), "icon"))
+    }
+
+    @Test
     fun `the words inside a row are joined, not dropped`() {
         assertEquals("Display Dark theme", ElementWords.label(listOf(""), listOf("Display", "Dark theme"), "x"))
     }

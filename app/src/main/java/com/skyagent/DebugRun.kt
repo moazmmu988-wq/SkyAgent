@@ -11,7 +11,9 @@ import android.content.Intent
  */
 class DebugRun : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val goal = intent.getStringExtra("goal") ?: return
+        // Probe only: a goal with spaces in it gets split before it reaches the app over adb,
+        // so the probe hands it over with "+" and it is put back together here.
+        val goal = intent.getStringExtra("goal")?.replace('+', ' ') ?: return
         AgentController.start(goal)
     }
 }

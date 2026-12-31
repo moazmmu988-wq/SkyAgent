@@ -8,10 +8,20 @@ package com.skyagent
 object ElementWords {
     /** Its own words first, then the words inside it, then the resource id as a last resort. */
     fun label(own: List<String>, inside: List<String>, res: String): String {
-        val mine = own.map { it.trim() }.filter { it.isNotEmpty() }
+        val mine = distinct(own)
         if (mine.isNotEmpty()) return mine.joinToString(" ")
-        val inner = inside.map { it.trim() }.filter { it.isNotEmpty() }
+        val inner = distinct(inside)
         if (inner.isNotEmpty()) return inner.joinToString(" ")
         return res
+    }
+
+    /** A row often says the same thing twice, once in an icon and once in its text. */
+    private fun distinct(words: List<String>): List<String> {
+        val out = LinkedHashSet<String>()
+        for (w in words) {
+            val flat = w.trim()
+            if (flat.isNotEmpty()) out.add(flat)
+        }
+        return out.toList()
     }
 }
