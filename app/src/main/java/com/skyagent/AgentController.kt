@@ -133,11 +133,18 @@ object AgentController {
             android.util.Log.i(
                 "SkyAgentPick",
                 "step=$step candidates=" +
-                    candidates.mapIndexed { i, a -> "$i:${a.text}" }.joinToString(" | ") +
+                    candidates.mapIndexed { i, a ->
+                        val label = shown.firstOrNull { it.id == a.id }?.label?.take(40) ?: "-"
+                        "$i:${a.text}=\"$label\""
+                    }.joinToString(" | ") +
                     " scores=" + scores.joinToString(",") { String.format("%.3f", it) } +
                     " chosen=" + (decision.action?.text ?: "none") +
                     " confidence=" + String.format("%.3f", decision.confidence),
             )
+            // Probe only: the exact prompt the model was given, in chunks a logcat line can hold.
+            prompt.chunked(800).forEachIndexed { i, part ->
+                android.util.Log.i("SkyAgentPrompt", "p$i|$part")
+            }
             val action = decision.action ?: run {
                 val percent = (decision.confidence * 100).roundToInt()
                 val pick = decision.best
