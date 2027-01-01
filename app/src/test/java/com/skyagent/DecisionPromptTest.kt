@@ -33,15 +33,23 @@ class DecisionPromptTest {
 
     @Test
     fun `the input names the goal and every element the screen shows`() {
-        val input = DecisionPrompt.input("open battery settings", "com.android.settings", settings)
+        val input = DecisionPrompt.input("open battery settings", "Settings", "com.android.settings", settings)
         assertTrue(input.startsWith("Task: the user asked the phone assistant to open battery settings."))
         assertTrue(input.contains("5. Battery 100%"))
         assertTrue(input.endsWith("wait, done, handoff."))
+        assertTrue(input.contains("the front app is Settings (com.android.settings)"))
+    }
+
+    @Test
+    fun `an Arabic goal is carried through as it was written`() {
+        val body = DecisionPrompt.body("افتح إعدادات البطارية", "Settings", "com.android.settings", settings, candidates)
+        assertTrue(body.contains("افتح إعدادات البطارية"))
+        assertTrue(body.contains("The goal may be written in Arabic or in English"))
     }
 
     @Test
     fun `the body is one choice question over the offered options`() {
-        val body = DecisionPrompt.body("open battery settings", "com.android.settings", settings, candidates)
+        val body = DecisionPrompt.body("open battery settings", "Settings", "com.android.settings", settings, candidates)
         assertTrue(body.startsWith("{\"model\":\"gemini-decision-2\",\"input\":"))
         assertTrue(body.contains("\"questions\":{\"next_action\":{\"type\":\"choice\",\"instructions\":"))
         assertTrue(body.contains("\"e15\":\"" + DecisionPrompt.CATCH_ALL + "\""))

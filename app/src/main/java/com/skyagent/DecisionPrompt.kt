@@ -14,9 +14,11 @@ object DecisionPrompt {
     const val CATCH_ALL = "none of these moves the user toward the goal"
 
     /** What the model reads as the shared input: the goal, the app, and the screen as text. */
-    fun input(goal: String, app: String, elements: List<Element>): String = buildString {
+    fun input(goal: String, appLabel: String, appPackage: String, elements: List<Element>): String = buildString {
         append("Task: the user asked the phone assistant to ").append(goal.trim()).append(".\n")
-        append("Screen: the front app is ").append(app.ifBlank { "unknown" })
+        append("Screen: the front app is ")
+        if (appLabel.isBlank()) append(appPackage.ifBlank { "unknown" })
+        else append(appLabel).append(" (").append(appPackage.ifBlank { "unknown" }).append(")")
         append(". The elements on screen, top to bottom, each with the words it shows:\n")
         var n = 0
         for (e in elements) {
@@ -30,10 +32,12 @@ object DecisionPrompt {
     }
 
     fun instructions(goal: String): String =
-        "The user's goal is: ${goal.trim()}. Which single option on this screen is the best next " +
-            "action to advance that goal? Pick an element to tap or type into when one leads " +
-            "toward the goal, a scroll when the goal is further down the screen, and the " +
-            "catch-all only when no other option moves the user toward the goal."
+        "The user's goal is: ${goal.trim()}. The goal may be written in Arabic or in English, and " +
+            "the screen may be in either language: match on what the goal means, not on whether " +
+            "its words appear on the screen. Which single option is the best next action to " +
+            "advance that goal? Pick an element to tap or type into when one leads toward the " +
+            "goal, a scroll when the goal is further down the screen, and the catch-all only " +
+            "when no other option moves the user toward the goal."
 
     /** One criterion per option, keyed e00.. in the order the options are offered. */
     fun criteria(elements: List<Element>, candidates: List<Action>): LinkedHashMap<String, String> {
@@ -63,10 +67,17 @@ object DecisionPrompt {
     }
 
     /** The whole body, ready to POST. */
-    fun body(goal: String, app: String, elements: List<Element>, candidates: List<Action>): String {
+    fun body(
+        goal: String,
+        appLabel: String,
+        appPackage: String,
+        elements: List<Element>,
+        candidates: List<Action>,
+    ): String {
         val criteria = criteria(elements, candidates)
         return buildString {
-            append("{\"model\":\"gemini-decision-2\",\"input\":").append(Json.quote(input(goal, app, elements)))
+            append("{\"model\":\"gemini-decision-2\",\"input\":")
+            append(Json.quote(input(goal, appLabel, appPackage, elements)))
             append(",\"questions\":{\"next_action\":{\"type\":\"choice\",\"instructions\":")
             append(Json.quote(instructions(goal)))
             append(",\"criteria\":{")
