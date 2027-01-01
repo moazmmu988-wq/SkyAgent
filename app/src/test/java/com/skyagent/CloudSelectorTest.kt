@@ -1,0 +1,51 @@
+package com.skyagent
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CloudSelectorTest {
+
+    private val candidates = listOf(
+        Action("tap", id = 5, name = "Battery"),
+        Action("scroll", dir = "down"),
+        Action("back"),
+        Action("handoff"),
+    )
+    private val keys = CloudSelector.keys(candidates)
+
+    private fun picked(key: String, confidence: Double) =
+        DecisionsClient.Outcome.Picked(key, confidence, mapOf(key to confidence))
+
+    @Test
+    fun `an option maps back to the action that was offered`() {
+        val out = CloudSelector.decide(picked("e00", 0.99), keys)
+        assertTrue(out is CloudSelector.Result.Act)
+        assertEquals(Action("tap", id = 5, name = "Battery"), (out as CloudSelector.Result.Act).action)
+    }
+
+    @Test
+    fun `a confident winner above the gate is acted on`() {
+        assertEquals(0.99, (CloudSelector.decide(picked("e00", 0.99), keys) as CloudSelector.Result.Act).confidence, 0.0)
+    }
+
+    @Test
+    fun `a winner under the gate becomes a question, not an action`() {
+        val out = CloudSelector.decide(picked("e00", 0.51), keys)
+        assertTrue(out is CloudSelector.Result.Ask)
+        assertEquals("e00 action", "tap", ((out as CloudSelector.Result.Ask).best?.op ?: ""))
+    }
+
+    @Test
+    fun `the catch-all is the last key and maps to handoff`() {
+        assertEquals("e04", keys.keys.last())
+        assertEquals("handoff", keys["e04"]!!.op)
+    }
+
+    @Test
+    fun `a refusal is unavailable rather than a decision`() {
+        val out = CloudSelector.decide(DecisionsClient.Outcome.Failed("no network", retryable = true), keys)
+        assertTrue(out is CloudSelector.Result.Unavailable)
+        assertTrue((out as CloudSelector.Result.Unavailable).retryable)
+    }
+}
