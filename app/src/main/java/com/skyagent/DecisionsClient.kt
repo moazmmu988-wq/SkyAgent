@@ -25,7 +25,7 @@ class DecisionsClient(private val apiKey: () -> String?) {
 
     suspend fun decide(body: String, offered: Set<String>): Outcome = withContext(Dispatchers.IO) {
         val key = apiKey()
-        if (key.isNullOrBlank()) return@withContext Outcome.Failed("no API key is saved on this phone")
+        if (key.isNullOrBlank()) return@withContext Outcome.Failed("مفيش مفتاح محفوظ على التليفون")
         val conn = try {
             (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -36,7 +36,7 @@ class DecisionsClient(private val apiKey: () -> String?) {
                 setRequestProperty("x-goog-api-key", key)
             }
         } catch (e: Exception) {
-            return@withContext Outcome.Failed("no network: ${e.message}", retryable = true)
+            return@withContext Outcome.Failed("مفيش شبكة: ${e.message}", retryable = true)
         }
         try {
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
@@ -45,14 +45,14 @@ class DecisionsClient(private val apiKey: () -> String?) {
                 ?.bufferedReader()?.use { it.readText() }.orEmpty()
             when {
                 code in 200..299 -> parse(text, offered)
-                code == 400 -> Outcome.Failed("the service refused the request (safety block)")
-                code == 401 || code == 403 -> Outcome.Failed("the API key was rejected")
-                code == 429 -> Outcome.Failed("the service is rate limiting this key", retryable = true)
-                code >= 500 -> Outcome.Failed("the service answered $code", retryable = true)
-                else -> Outcome.Failed("the service answered $code")
+                code == 400 -> Outcome.Failed("الخدمة رفضت الطلب (حظر أمان)")
+                code == 401 || code == 403 -> Outcome.Failed("المفتاح مرفوض")
+                code == 429 -> Outcome.Failed("الخدمة بتبطّئ المفتاح ده", retryable = true)
+                code >= 500 -> Outcome.Failed("الخدمة ردت بـ $code", retryable = true)
+                else -> Outcome.Failed("الخدمة ردت بـ $code")
             }
         } catch (e: Exception) {
-            Outcome.Failed("the request failed: ${e.message}", retryable = true)
+            Outcome.Failed("الطلب فشل: ${e.message}", retryable = true)
         } finally {
             conn.disconnect()
         }
@@ -71,21 +71,21 @@ class DecisionsClient(private val apiKey: () -> String?) {
                 Json.parse(text) as? Map<*, *>
             } catch (e: Exception) {
                 null
-            } ?: return Outcome.Failed("the service answered something that is not JSON")
+            } ?: return Outcome.Failed("رد الخدمة مش JSON")
             val answers = root["answers"] as? Map<*, *>
-                ?: return Outcome.Failed("the answer carried no answers")
+                ?: return Outcome.Failed("الرد مفيهوش إجابات")
             val answer = answers[QUESTION] as? Map<*, *>
-                ?: return Outcome.Failed("the answer carried no $QUESTION")
+                ?: return Outcome.Failed("الرد مفيهوش $QUESTION")
             val choice = answer["choice"] as? String
-                ?: return Outcome.Failed("the answer carried no choice")
+                ?: return Outcome.Failed("الرد مفيهوش اختيار")
             val confidence = (answer["confidence"] as? Double)
-                ?: return Outcome.Failed("the answer carried no confidence")
+                ?: return Outcome.Failed("الرد مفيهوش نسبة ثقة")
             val probabilities = LinkedHashMap<String, Double>()
             (answer["probabilities"] as? Map<*, *>)?.forEach { (k, v) ->
                 if (k is String && v is Double) probabilities[k] = v
             }
             if (choice !in offered) {
-                return Outcome.Failed("the service chose \"$choice\", which is not an option we sent")
+                return Outcome.Failed("الخدمة اختارت \"$choice\"، وده مش من الاختيارات اللي بعتناها")
             }
             return Outcome.Picked(choice, confidence, probabilities)
         }

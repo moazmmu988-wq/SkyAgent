@@ -57,7 +57,7 @@ object Voice {
         tts = TextToSpeech(app) { status ->
             val engine = tts
             if (status != TextToSpeech.SUCCESS || engine == null) {
-                heardBy.value = "No voice on this phone to speak with"
+                heardBy.value = "التليفون ده مفيهوش صوت يتكلم بيه"
                 return@TextToSpeech
             }
             arabic = usable(engine.setLanguage(Locale("ar", "EG")))
@@ -96,11 +96,11 @@ object Voice {
         stopSpeaking()
         val ctx = context.applicationContext
         if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
-            heardBy.value = "This phone has no speech recognition"
+            heardBy.value = "التليفون ده مفيهوش تعرّف على الكلام"
             return
         }
         val onDevice = Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)
-        heardBy.value = if (onDevice) "Listening on the phone…" else "Listening online…"
+        heardBy.value = if (onDevice) "بيسمعك على التليفون…" else "بيسمعك أونلاين…"
         startListening(ctx, preferOffline = onDevice)
     }
 
@@ -143,17 +143,17 @@ object Voice {
                 (missed || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ||
                     error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_SERVER)
             ) {
-                heardBy.value = "On-device missed it, trying online…"
+                heardBy.value = "التليفون ماسمعش، بيجرّب أونلاين…"
                 startListening(ctx, preferOffline = false)
                 return
             }
             heardBy.value = when (error) {
-                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is off"
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "إذن المايك مقفول"
                 SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                    "No network for online recognition"
-                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Didn't catch that"
-                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "No Arabic speech pack, and online speech is off"
-                else -> "Couldn't hear that"
+                    "مفيش شبكة للتعرّف الأونلاين"
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "ماسمعتكش"
+                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "مفيش حزمة كلام عربي، والتعرّف الأونلاين مقفول"
+                else -> "مقدرتش أسمعك"
             }
         }
 
@@ -161,7 +161,7 @@ object Voice {
             listening.value = false
             val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull().orEmpty().trim()
-            heardBy.value = if (offline) "Heard on the phone" else "Heard online"
+            heardBy.value = if (offline) "سمعتك على التليفون" else "سمعتك أونلاين"
             if (text.isNotEmpty()) onHeard?.invoke(text)
         }
 

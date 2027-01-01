@@ -34,7 +34,7 @@ object CloudSelector {
         is DecisionsClient.Outcome.Picked -> {
             val action = keys[outcome.key]
             when {
-                action == null -> Result.Unavailable("the service chose an option we did not offer", false)
+                action == null -> Result.Unavailable("الخدمة اختارت حاجة مش معروضة", false)
                 action.op == "handoff" || action.op == "done" || action.op == "wait" ->
                     // The model's own non-actions are decisions too: they carry no gate.
                     Result.Act(action, outcome.confidence)

@@ -33,7 +33,7 @@ object AgentController {
         "إرسال", "ارسال", "أرسل", "ارسل", "دفع", "ادفع", "حذف", "احذف", "شراء", "تحويل", "تأكيد"
     )
 
-    val log = MutableStateFlow("Ready")
+    val log = MutableStateFlow("جاهز")
     val pending = MutableStateFlow<String?>(null)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var job: Job? = null
@@ -48,7 +48,7 @@ object AgentController {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                say("Error: ${e.message}", speak = true)
+                say("حصلت مشكلة: ${e.message}", speak = true)
             } finally {
                 AgentAccessibilityService.instance?.hideCursor()
             }
@@ -59,7 +59,7 @@ object AgentController {
     fun stop() {
         Voice.stopSpeaking()
         Voice.stopListening()
-        if (job?.isActive == true) say("Stopped")
+        if (job?.isActive == true) say("وقفت")
         job?.cancel()
         answer?.cancel()
         AgentAccessibilityService.instance?.hideCursor()
@@ -77,8 +77,8 @@ object AgentController {
         candidates: List<Action>,
     ): CloudSelector.Result {
         val context = AgentAccessibilityService.instance
-            ?: return CloudSelector.Result.Unavailable("the accessibility service is off", false)
-        val key = ApiKeyStore.load(context) ?: return CloudSelector.Result.Unavailable("no API key saved", false)
+            ?: return CloudSelector.Result.Unavailable("خدمة الوصول مقفولة", false)
+        val key = ApiKeyStore.load(context) ?: return CloudSelector.Result.Unavailable("مفيش مفتاح محفوظ", false)
         val client = DecisionsClient { key }
         val body = DecisionPrompt.body(
             goal = goal,
@@ -91,7 +91,7 @@ object AgentController {
         return try {
             CloudSelector.decide(client.decide(body, keys.keys), keys)
         } catch (e: Exception) {
-            CloudSelector.Result.Unavailable(e.message ?: "the request failed", true)
+            CloudSelector.Result.Unavailable(e.message ?: "الطلب فشل", true)
         }
     }
 
@@ -105,14 +105,14 @@ object AgentController {
         val history = ArrayDeque<String>()
         var previous: List<Element>? = null
         var lastLanded = true
-        say("Goal: $goal", speak = true)
+        say("الهدف: $goal", speak = true)
         delay(600) // let the keyboard close
 
         for (step in 1..MAX_STEPS) {
             val service = AgentAccessibilityService.instance ?: error("Accessibility service is off")
             val elements = service.elements()
             if (elements.isEmpty()) {
-                say("Step $step: nothing readable on screen")
+                say("مفيش حاجة مقروءة على الشاشة")
                 delay(900)
                 continue
             }
@@ -134,7 +134,7 @@ object AgentController {
                 first = step == 1,
             )
 
-            say("Step $step: thinking…")
+            say("بيشوف الشاشة…")
             // The cloud decides when it can, the model on the phone decides when it cannot.
             val cloud = cloudDecision(goal, shown, candidates)
             var percent = 0
@@ -146,14 +146,14 @@ object AgentController {
                 is CloudSelector.Result.Ask -> {
                     percent = (cloud.confidence * 100).roundToInt()
                     val pick = cloud.best ?: candidates.last()
-                    if (!confirm("Not sure ($percent%): ${describe(pick, service)}?")) {
-                        say("Handed back to you", speak = true)
+                    if (!confirm("مش متأكد ($percent%) — ${describe(pick, service)}؟")) {
+                        say("رجعتهولك", speak = true)
                         return
                     }
                     pick
                 }
                 is CloudSelector.Result.Unavailable -> {
-                    say("Step $step: offline (${cloud.reason})")
+                    say("بيشتغل على التليفون (${cloud.reason})")
                     val raw = withContext(Dispatchers.Default) {
                         engine.score(prompt, candidates.map { it.text })
                     }
@@ -161,15 +161,15 @@ object AgentController {
                     if (scores == null) {
                         // The engine refused the prompt. Saying "not sure" here would be a lie:
                         // it never read the screen, and a 1/N confidence is not a decision.
-                        say("I couldn't read this screen. Stopping", speak = true)
+                        say("مش قادر أقرا الشاشة. هوقف", speak = true)
                         return
                     }
                     val decision = Selector.decide(scores, candidates, calibration)
                     percent = (decision.confidence * 100).roundToInt()
                     decision.action ?: run {
                         val pick = decision.best
-                        if (!confirm("Not sure ($percent%): ${describe(pick, service)}?")) {
-                            say("Handed back to you", speak = true)
+                        if (!confirm("مش متأكد ($percent%) — ${describe(pick, service)}؟")) {
+                            say("رجعتهولك", speak = true)
                             return
                         }
                         pick
@@ -179,15 +179,15 @@ object AgentController {
 
             when (action.op) {
                 "done" -> {
-                    say(if (lastLanded) "Done" else "Stopped: the last step didn't take effect", speak = true)
+                    say(if (lastLanded) "خلصت" else "وقفت: آخر خطوة ماأثرتش", speak = true)
                     return
                 }
                 "handoff" -> {
-                    say("Handed back to you", speak = true)
+                    say("رجعتهولك", speak = true)
                     return
                 }
                 "wait" -> {
-                    say("Step $step: waiting")
+                    say("مستني…")
                     delay(1_500)
                     previous = elements
                     continue
@@ -202,14 +202,14 @@ object AgentController {
                 val id = action.id ?: -1
                 val captured = service.capture(id)
                 if (captured == null) {
-                    say("Step $step: that element is gone before I could press it", speak = true)
+                    say("الحاجة اللي هدوسها اختفت قبل ما أدوس", speak = true)
                     previous = elements
                     continue
                 }
                 target = captured
                 val spot = service.centre(captured)
                 if (spot == null) {
-                    say("Step $step: that element has no size to press", speak = true)
+                    say("مفيش مساحة أدوس عليها", speak = true)
                     previous = elements
                     continue
                 }
@@ -217,9 +217,9 @@ object AgentController {
                 service.morphTo(captured) // and become it, so the press looks deliberate
                 val label = service.labelOf(captured)
                 if (label != null && sensitive.any { label.contains(it, ignoreCase = true) } &&
-                    !confirm("${action.op} \"${label.take(60)}\"")
+                    !confirm(describe(action, service))
                 ) {
-                    say("Denied. Agent stopped", speak = true)
+                    say("رفضت. وقفت", speak = true)
                     return
                 }
                 service.tapEffect()
@@ -231,7 +231,7 @@ object AgentController {
                 "type" -> {
                     val text = GoalText.forField(goal, aimed?.let { service.labelOf(it) }.orEmpty())
                     if (text == null) {
-                        say("I need the text to type. Stopping", speak = true)
+                        say("محتاج الكلام اللي هكتبه. هوقف", speak = true)
                         return
                     }
                     aimed != null && service.typeTarget(aimed, text)
@@ -248,13 +248,13 @@ object AgentController {
             history.add("${action.text} $percent% " + (if (after != null) "changed the screen" else "changed nothing"))
             while (history.size > 6) history.removeFirst()
             say(
-                "Step $step: ${describe(action, service)} $percent% " +
-                    if (after != null) "✓" else "✗ no change"
+                "${describe(action, service)} — $percent% " +
+                    if (after != null) "✓" else "✗ مفيش تغيير"
             )
             previous = after ?: elements
             delay(300)
         }
-        say("Stopped after $MAX_STEPS steps", speak = true)
+        say("وقفت بعد $MAX_STEPS خطوة", speak = true)
     }
 
     /** Waits for the screen to stop looking like the one we acted on. */
@@ -271,13 +271,26 @@ object AgentController {
         return null
     }
 
+    /**
+     * What it is about to do, in the words the user reads while it does it: the verb in the
+     * present tense the way he talks, then the thing itself in quotes.
+     */
     private fun describe(action: Action, service: AgentAccessibilityService): String = when (action.op) {
-        "tap", "type" -> {
+        "tap" -> {
             val label = service.label(action.id ?: -1).orEmpty().trim()
-            if (label.isEmpty()) "${action.op} #${action.id}" else "${action.op} \"${label.take(40)}\""
+            if (label.isEmpty()) "يدوس #${action.id}" else "يدوس «${label.take(40)}»"
         }
-        "open_app" -> "open ${action.app}"
-        "scroll" -> "scroll ${action.dir}"
+        "type" -> {
+            val label = service.label(action.id ?: -1).orEmpty().trim()
+            if (label.isEmpty()) "يكتب في الخانة" else "يكتب في «${label.take(40)}»"
+        }
+        "open_app" -> "يفتح ${action.app}"
+        "scroll" -> if (action.dir == "up") "يطلع لفوق" else "ينزل تحت"
+        "back" -> "يرجع لورا"
+        "home" -> "يروح للشاشة الرئيسية"
+        "wait" -> "يستنى"
+        "done" -> "خلص"
+        "handoff" -> "يرجعلك"
         else -> action.op
     }
 
@@ -285,7 +298,7 @@ object AgentController {
         val reply = CompletableDeferred<Boolean>()
         answer = reply
         pending.value = what
-        Voice.speak("تأكيد: $what")
+        Voice.speak(what)
         return try {
             reply.await()
         } finally {
