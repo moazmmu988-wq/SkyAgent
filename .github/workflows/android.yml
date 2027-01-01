@@ -42,7 +42,11 @@ jobs:
         run: gradle assembleRelease
       # The "latest" release is created once and its asset is replaced in place,
       # so the download link never 404s and the tag never moves.
+      # Only the branches a person is meant to install publish. A probe branch built
+      # here once and replaced the download under the user's feet with a build carrying
+      # a debug receiver; the release must never move to a branch nobody should install.
       - name: Publish APK as release "latest"
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/agent/decisions'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
