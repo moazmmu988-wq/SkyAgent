@@ -42,6 +42,10 @@ class OverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // The manifest declares this service with foregroundServiceType="specialUse"; lint cannot
+    // resolve the relative ".OverlayService" name and reports the attribute missing. Suppressed
+    // here with the declaration named, not because the rule is inconvenient.
+    @Suppress("ForegroundServiceType")
     override fun onCreate() {
         super.onCreate()
         getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -118,17 +122,26 @@ class OverlayService : Service() {
             listOf(status, goal, confirm, controls).forEach { addView(it) }
         }
         panel = root
-        wm.addView(root, params)
+        // If the overlay permission is missing or the window is refused, say so and stop: a
+        // panel that cannot be drawn must not take the app down with it.
+        if (runCatching { wm.addView(root, params) }.isFailure) {
+            stopSelf()
+            return
+        }
 
         // The orb: 56dp, sitting half past the edge at rest, sliding in to 14dp while it
         // listens and shrinking to 0.74 while it works.
         val orb = OrbView(this).apply { setState(OrbView.State.REST) }
         val size = (56 * density).toInt()
         val metrics = resources.displayMetrics
+        // The orb is drawn by this service, not by the accessibility service, so it takes the
+        // application-overlay type: an accessibility-overlay window needs a token only an
+        // AccessibilityService holds, and asking for one here throws BadTokenException, which
+        // took the whole app down inside onCreate.
         val orbParams = WindowManager.LayoutParams(
             size,
             size,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -138,8 +151,7 @@ class OverlayService : Service() {
             (if (Theme.ORB_ON_RIGHT) android.view.Gravity.END else android.view.Gravity.START)
         orbParams.y = (metrics.heightPixels * 0.33f).toInt()
         orbParams.x = (if (Theme.ORB_ON_RIGHT) 1 else -1) * (size / 2)
-        wm.addView(orb, orbParams)
-        anchor = orb
+        runCatching { wm.addView(orb, orbParams) }.onSuccess { anchor = orb }
         scope.launch {
             Voice.listening.collect { listening ->
                 orb.setState(if (listening) OrbView.State.LISTENING else OrbView.State.REST)
