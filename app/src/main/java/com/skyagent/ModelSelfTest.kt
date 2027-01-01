@@ -49,6 +49,7 @@ object ModelSelfTest {
                 )
                 val started = System.currentTimeMillis()
                 val scores = LlmEngine.score(prompt, candidates.map { it.text })
+                    ?: error("the engine could not read this screen")
                 val took = (System.currentTimeMillis() - started) / 1000.0
                 val decision = Selector.decide(scores, candidates, Selector.calibration(LlmEngine.modelName))
                 val percent = (decision.confidence * 100).roundToInt()

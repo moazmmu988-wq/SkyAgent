@@ -76,19 +76,28 @@ bool decode(Engine * e, const std::vector<llama_token> & tokens, int n_past, int
         logits[(size_t) i] = i >= logits_from ? 1 : 0;
     }
 
-    llama_batch batch{};
-    batch.n_tokens = n;
-    batch.token = const_cast<llama_token *>(tokens.data());
-    batch.embd = nullptr;
-    batch.pos = pos.data();
-    batch.n_seq_id = n_seq_id.data();
-    batch.seq_id = seq_id.data();
-    batch.logits = logits.data();
+    // A prompt longer than the batch is decoded in pieces. Without this the engine
+    // refuses the whole prompt, and a refusal that is handed back as scores is worse
+    // than an error: it looks like a cautious decision.
+    const int limit = llama_n_batch(e->ctx) > 0 ? llama_n_batch(e->ctx) : 512;
+    for (int off = 0; off < n; off += limit) {
+        const int len = std::min(limit, n - off);
 
-    const int32_t rc = llama_decode(e->ctx, batch);
-    if (rc != 0) {
-        set_error("llama_decode failed with " + std::to_string(rc));
-        return false;
+        llama_batch batch{};
+        batch.n_tokens = len;
+        batch.token = const_cast<llama_token *>(tokens.data()) + off;
+        batch.embd = nullptr;
+        batch.pos = pos.data() + off;
+        batch.n_seq_id = n_seq_id.data() + off;
+        batch.seq_id = seq_id.data() + off;
+        batch.logits = logits.data() + off;
+
+        const int32_t rc = llama_decode(e->ctx, batch);
+        if (rc != 0) {
+            set_error("llama_decode failed with " + std::to_string(rc) + " on " + std::to_string(n) +
+                      " tokens (batch " + std::to_string(limit) + ")");
+            return false;
+        }
     }
     llama_synchronize(e->ctx);
     return true;
@@ -175,7 +184,7 @@ Java_com_skyagent_LlamaEngine_nativeLoad(JNIEnv * env, jclass, jstring jpath, ji
 
     llama_context_params ctx_params = llama_context_default_params();
     ctx_params.n_ctx = (uint32_t) n_ctx;
-    ctx_params.n_batch = 1024;
+    ctx_params.n_batch = 2048;
     ctx_params.n_ubatch = 512;
     ctx_params.n_seq_max = 1;
     ctx_params.n_threads = n_threads;
@@ -234,16 +243,18 @@ Java_com_skyagent_LlamaEngine_nativeScore(JNIEnv * env, jclass, jlong handle,
     const std::string prompt(prompt_chars);
     env->ReleaseStringUTFChars(jprompt, prompt_chars);
 
-    if (!prepare(e, prompt)) return result;
+    // A failed decode must not come back as scores. A zero-filled array of the right
+    // length passes every size check downstream and turns a refusal into a 1/N guess.
+    if (!prepare(e, prompt)) return nullptr;
 
     const int n_vocab = llama_vocab_n_tokens(e->vocab);
     std::vector<double> scores((size_t) count, -1e9);
     std::vector<float> first((size_t) n_vocab);
 
-    const float * last = llama_get_logits_ith(e->ctx, (int32_t) e->prompt.size() - 1);
+    const float * last = llama_get_logits_ith(e->ctx, -1);
     if (last == nullptr) {
         set_error("No logits for the prompt");
-        return result;
+        return nullptr;
     }
     std::memcpy(first.data(), last, sizeof(float) * (size_t) n_vocab);
     log_softmax_inplace(first.data(), n_vocab);
@@ -261,10 +272,10 @@ Java_com_skyagent_LlamaEngine_nativeScore(JNIEnv * env, jclass, jlong handle,
 
         if (llama_state_seq_set_data(e->ctx, e->state.data(), e->state.size(), 0) != e->state.size()) {
             set_error("Could not restore the prompt state");
-            break;
+            return nullptr;
         }
         // Logits are needed for every candidate token except the last one.
-        if (!decode(e, candidate, e->n_past, 0)) break;
+        if (!decode(e, candidate, e->n_past, 0)) return nullptr;
 
         double total = first[(size_t) candidate[0]];
         for (size_t j = 1; j < candidate.size(); j++) {
@@ -276,7 +287,11 @@ Java_com_skyagent_LlamaEngine_nativeScore(JNIEnv * env, jclass, jlong handle,
             log_softmax_inplace(row, n_vocab);
             total += row[(size_t) candidate[j]];
         }
-        scores[(size_t) c] = total;
+        // The sum grows with the length of the string, so a short candidate beats a
+        // better long one on arithmetic alone. Score the mean log-probability per token.
+        const double mean = total / (double) candidate.size();
+        scores[(size_t) c] = mean;
+        LOGI("candidate %d tokens=%d sum=%.3f mean=%.3f", (int) c, (int) candidate.size(), total, mean);
     }
 
     env->SetDoubleArrayRegion(result, 0, count, scores.data());

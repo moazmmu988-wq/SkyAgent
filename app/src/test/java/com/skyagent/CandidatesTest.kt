@@ -15,12 +15,17 @@ class CandidatesTest {
         Element(5, "ScrollView", flags = setOf("scroll")),
     )
 
+    /** A candidate is its op and its target; its wording is checked on its own. */
+    private fun has(actions: List<Action>, op: String, id: Int) =
+        actions.any { it.op == op && it.id == id }
+
     @Test
     fun `offers tap for clickable and type for editable`() {
         val actions = Candidates.build(elements, "open the clock")
-        assertTrue(actions.contains(Action("tap", id = 3)))
-        assertTrue(actions.contains(Action("type", id = 4)))
-        assertFalse(actions.contains(Action("tap", id = 2))) // a label is not a target
+        assertTrue(has(actions, "tap", 3))
+        assertTrue(has(actions, "type", 4))
+        assertFalse(has(actions, "tap", 2)) // a label is not a target
+        assertEquals("See all", actions.first { it.op == "tap" && it.id == 3 }.name)
     }
 
     @Test

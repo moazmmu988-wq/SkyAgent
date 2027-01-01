@@ -15,17 +15,100 @@ class AgentAccessibilityService : AccessibilityService() {
     companion object {
         var instance: AgentAccessibilityService? = null
             private set
+
+        /**
+         * The bounds check on its own, with no Android in it. An element with an empty
+         * or off-screen rect has no pressable point: the middle of nothing is (0,0),
+         * which is a corner of the screen, not the thing that was decided on.
+         */
+        fun pressable(left: Int, top: Int, right: Int, bottom: Int, screenW: Int, screenH: Int): Boolean {
+            if (right - left <= 0 || bottom - top <= 0) return false
+            val cx = (left + right) / 2f
+            val cy = (top + bottom) / 2f
+            return cx > 0f && cy > 0f && cx < screenW && cy < screenH
+        }
     }
 
     private var nodes: Map<Int, AccessibilityNodeInfo> = emptyMap()
     private val cursor by lazy { CursorOverlay(this) }
 
+    /**
+     * What a tap is aimed at, captured when the decision was made. The digest numbers
+     * elements from 1 on every read, so an id means nothing after the next scrape; this
+     * is the thing that survives a list shift.
+     */
+    data class Target(
+        val pkg: String,
+        val cls: String,
+        val res: String,
+        val text: String,
+        /** What the element says, children included: a list row keeps its words inside it. */
+        val label: String,
+        val left: Int,
+        val top: Int,
+        val right: Int,
+        val bottom: Int,
+    )
+
+    /** Records the element an id points at right now, before anything else can move. */
+    fun capture(id: Int): Target? {
+        val n = node(id) ?: return null
+        val r = Rect().also { n.getBoundsInScreen(it) }
+        return Target(
+            pkg = n.packageName?.toString().orEmpty(),
+            cls = n.className?.toString().orEmpty(),
+            res = n.viewIdResourceName?.substringAfter('/').orEmpty(),
+            text = n.text?.toString().orEmpty(),
+            label = wordsOf(n),
+            left = r.left, top = r.top, right = r.right, bottom = r.bottom,
+        )
+    }
+
+    /** Reads the screen again and finds that same element. Null when it is no longer there. */
+    fun locate(t: Target): AccessibilityNodeInfo? {
+        elements()
+        val candidates = nodes.values.filter { n ->
+            val r = Rect().also { n.getBoundsInScreen(it) }
+            n.packageName?.toString().orEmpty() == t.pkg &&
+                n.className?.toString().orEmpty() == t.cls &&
+                (t.res.isEmpty() || n.viewIdResourceName?.substringAfter('/').orEmpty() == t.res) &&
+                (t.label.isEmpty() || wordsOf(n) == t.label) &&
+                (t.text.isEmpty() || n.text?.toString().orEmpty() == t.text) &&
+                r.width() > 0 && r.height() > 0
+        }
+        if (candidates.isEmpty()) return null
+        candidates.firstOrNull { n ->
+            val r = Rect().also { n.getBoundsInScreen(it) }
+            r.left == t.left && r.top == t.top && r.right == t.right && r.bottom == t.bottom
+        }?.let { return it }
+        // Same identity, moved on the screen: only good enough when the identity says something.
+        // With no words and no resource id, "same class in the same app" is not an identity.
+        return if (t.label.isNotEmpty() || t.res.isNotEmpty()) candidates.first() else null
+    }
+
+    /** True when a press at this rect would land somewhere real on the screen. */
+    private fun usable(r: Rect): Boolean {
+        val m = resources.displayMetrics
+        return pressable(r.left, r.top, r.right, r.bottom, m.widthPixels, m.heightPixels)
+    }
+
+    /** The point the pointer should sit on for a captured target. */
+    fun centre(t: Target): Pair<Float, Float>? {
+        val r = Rect(t.left, t.top, t.right, t.bottom)
+        if (!usable(r)) return null
+        return r.exactCenterX() to r.exactCenterY()
+    }
+
     /** Moves the visible pointer onto element [id]. */
     suspend fun point(id: Int) {
         val n = node(id) ?: return
         val r = Rect().also { n.getBoundsInScreen(it) }
+        if (!usable(r)) return
         cursor.moveTo(r.exactCenterX(), r.exactCenterY())
     }
+
+    /** Moves the pointer to an already-checked point on the screen. */
+    suspend fun pointAt(spot: Pair<Float, Float>) = cursor.moveTo(spot.first, spot.second)
 
     suspend fun tapEffect() = cursor.tap()
 
@@ -51,19 +134,41 @@ class AgentAccessibilityService : AccessibilityService() {
      * carries a label, numbered from 1 in screen order. Numbering restarts on every
      * read, so an id means nothing after the next call.
      */
+    /** The words on a node, or failing that the words of what is inside it. */
+    private fun wordsOf(n: AccessibilityNodeInfo): String {
+        val own = listOfNotNull(
+            if (n.isPassword) null else n.text?.toString(),
+            n.contentDescription?.toString()
+        )
+        val inside = ArrayList<String>()
+        fun walk(v: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 8 || inside.size > 12) return
+            listOfNotNull(
+                if (v.isPassword) null else v.text?.toString(),
+                v.contentDescription?.toString()
+            ).forEach { if (it.isNotBlank()) inside.add(it) }
+            for (i in 0 until v.childCount) v.getChild(i)?.let { walk(it, depth + 1) }
+        }
+        for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, 1) }
+        return ElementWords.label(own, inside, n.viewIdResourceName?.substringAfter('/').orEmpty())
+    }
+
     fun elements(): List<Element> {
         val found = LinkedHashMap<Int, AccessibilityNodeInfo>()
         val out = ArrayList<Element>()
         var count = 0
 
         fun walk(n: AccessibilityNodeInfo, depth: Int) {
-            val text = if (n.isPassword) "" else n.text?.toString().orEmpty()
+            val ownText = if (n.isPassword) "" else n.text?.toString().orEmpty()
             val desc = n.contentDescription?.toString().orEmpty()
+            // A row keeps its words in its children, so the element carries what the row says.
+            val text = wordsOf(n).ifBlank { ownText }
             val hint = if (n.isEditable) n.hintText?.toString().orEmpty() else ""
             val clickable = n.isClickable
             val editable = n.isEditable
             val scrollable = n.isScrollable
-            val useful = clickable || editable || scrollable || text.isNotEmpty() ||
+            // What counts as an element does not change: the row was already worth showing.
+            val useful = clickable || editable || scrollable || ownText.isNotEmpty() ||
                 desc.isNotEmpty() || hint.isNotEmpty()
 
             if (n.isVisibleToUser && useful) {
@@ -156,11 +261,46 @@ class AgentAccessibilityService : AccessibilityService() {
         return words.toString().trim()
     }
 
+    /** Everything written on (or inside) a captured target, for the safety check. */
+    fun labelOf(t: Target): String? {
+        val n = locate(t) ?: return null
+        val words = StringBuilder()
+        fun walk(v: AccessibilityNodeInfo) {
+            listOfNotNull(
+                if (v.isPassword) null else v.text,
+                v.contentDescription,
+                v.viewIdResourceName?.substringAfter('/')
+            ).forEach { words.append(it).append(' ') }
+            for (i in 0 until v.childCount) v.getChild(i)?.let { walk(it) }
+        }
+        walk(clickable(n) ?: n)
+        return words.toString().trim()
+    }
+
+    /** Presses a captured target, refusing when it has moved away or its bounds are empty. */
+    fun clickTarget(t: Target): Boolean {
+        val n = locate(t) ?: return false
+        val r = Rect().also { n.getBoundsInScreen(it) }
+        if (!usable(r)) return false
+        if (clickable(n)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return true
+        return swipe(r.exactCenterX(), r.exactCenterY(), r.exactCenterX(), r.exactCenterY(), 80)
+    }
+
     fun click(id: Int): Boolean {
         val n = node(id) ?: return false
         if (clickable(n)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return true
         val r = Rect().also { n.getBoundsInScreen(it) }
+        if (!usable(r)) return false
         return swipe(r.exactCenterX(), r.exactCenterY(), r.exactCenterX(), r.exactCenterY(), 80)
+    }
+
+    /** Types into a captured target, refusing when it has moved away. */
+    fun typeTarget(t: Target, text: String): Boolean {
+        val n = locate(t)?.takeIf { it.isEditable } ?: return false
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        return n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
     }
 
     fun type(id: Int, text: String): Boolean {
