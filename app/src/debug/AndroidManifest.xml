@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only, and only so a probe can start the panel from adb to photograph it:
+  the service is not exported in the app itself. This file never reaches a release APK,
+  and this branch never merges.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service
+            android:name=".OverlayService"
+            android:exported="true"
+            tools:replace="android:exported" />
+    </application>
+</manifest>
