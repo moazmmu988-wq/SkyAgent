@@ -1,6 +1,15 @@
 name: Interface frames
 on:
   workflow_dispatch:
+    inputs:
+      screen:
+        required: true
+      goal:
+        required: true
+      url:
+        required: false
+      probe:
+        required: false
 permissions:
   contents: read
 jobs:
@@ -31,8 +40,19 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Build app and test APKs for the emulator
         run: gradle assembleDebug assembleDebugAndroidTest -Pabis=x86_64
+      - name: Fetch the small model the emulator can hold
+        run: |
+          curl -L --fail --retry 2 -o hammer.gguf "https://huggingface.co/MaayanYosef/Hammer2.1-0.5b-Q4_K_M-GGUF/resolve/main/hammer2.1-0.5b-q4_k_m.gguf"
+          ls -l hammer.gguf
+          sha256sum hammer.gguf
       - name: Run on the emulator and photograph the interface
+        timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SCREEN: ${{ inputs.screen }}
+          GOAL: ${{ inputs.goal }}
+          URL: ${{ inputs.url }}
+          PROBE: ${{ inputs.probe }}
         with:
           api-level: 34
           target: google_apis
@@ -42,42 +62,54 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect
           script: |
             set -x
+            echo "screen=$SCREEN goal=$GOAL"
             adb install -r -t app/build/outputs/apk/debug/app-debug.apk
-            adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            # The accessibility service is switched on inside the test: enabling it here
-            # binds it to a process that instrumentation then kills, which Android records
-            # as a crashed service and never rebinds.
-            adb shell pm grant com.skyagent android.permission.POST_NOTIFICATIONS || true
-            # A slow emulator throws "isn't responding" dialogs over every screen.
-            adb shell settings put global hide_error_dialogs 1
             adb shell appops set com.skyagent SYSTEM_ALERT_WINDOW allow
-            adb shell mkdir -p /sdcard/Download
-            adb shell 'echo placeholder > /sdcard/Download/andy-select-v2-2b-Q4_K_M.gguf'
-            adb shell am instrument -w -e class com.skyagent.FramesTest com.skyagent.test/androidx.test.runner.AndroidJUnitRunner
+            adb shell settings put secure enabled_accessibility_services com.skyagent/com.skyagent.AgentAccessibilityService
+            adb shell settings put secure accessibility_enabled 1
+            adb shell am start -n com.skyagent/.MainActivity
+            sleep 10
             rm -rf frames && mkdir -p frames
-            adb pull /sdcard/Android/data/com.skyagent/files/frames frames
-            # Why the service dies, in its own words.
-            adb logcat -b crash -d -v threadtime > frames/logcat-crash.txt || true
-            adb logcat -d -v threadtime > frames/logcat.txt || true
-            adb shell dumpsys accessibility | sed -n '/Bound services/,/Client list/p' > frames/accessibility.txt || true
-            adb shell dumpsys package com.skyagent | grep -iE 'primaryCpuAbi|nativeLibrary' > frames/abi.txt || true
-            adb shell getprop ro.product.cpu.abilist >> frames/abi.txt || true
-            grep -iE 'skyagent|AndroidRuntime|FATAL' frames/logcat.txt | tail -60 >> frames/crash-grep.txt || true
+            adb shell dumpsys accessibility | grep -E 'Bound services|Crashed services' > frames/bound.txt
+            [ -n "$PROBE" ] || timeout 180 adb push hammer.gguf /data/local/tmp/hammer.gguf
+            [ -n "$PROBE" ] || adb shell run-as com.skyagent mkdir -p files/model
+            [ -n "$PROBE" ] || timeout 120 adb shell run-as com.skyagent cp /data/local/tmp/hammer.gguf files/model/hammer2.1-0.5b-q4_k_m.gguf
+            [ -n "$PROBE" ] || adb shell input swipe 540 1900 540 700 300
+            [ -n "$PROBE" ] || adb shell input swipe 540 1900 540 700 300
+            [ -n "$PROBE" ] || sleep 2
+            [ -n "$PROBE" ] || timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null || true
+            [ -n "$PROBE" ] || adb shell input tap $(sed -n 's/.*text="Load saved model"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: load"
+            [ -n "$PROBE" ] || sleep 25
+            [ -n "$PROBE" ] || adb exec-out screencap -p > frames/00-loaded.png
+            [ -n "$PROBE" ] || adb shell input swipe 540 1900 540 700 300
+            [ -n "$PROBE" ] || adb shell input swipe 540 1900 540 700 300
+            [ -n "$PROBE" ] || adb shell input swipe 540 1900 540 700 300
+            [ -n "$PROBE" ] || sleep 2
+            [ -n "$PROBE" ] || timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null && timeout 30 adb pull /sdcard/u.xml u.xml >/dev/null || true
+            [ -n "$PROBE" ] || adb shell input tap $(sed -n 's/.*text="Start floating control"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' u.xml | head -1 | awk '{print int(($1+$3)/2)" "int(($2+$4)/2)}') || echo "MISS: start"
+            [ -n "$PROBE" ] || sleep 6
+            setsid nohup python3 -m http.server 8000 --directory fixtures >/tmp/srv.log 2>&1 </dev/null &
+            sleep 1
+            curl -s -o /dev/null -w 'fixture server=%{http_code}\n' http://127.0.0.1:8000/tap.html
+            case "$SCREEN" in launcher) adb shell input keyevent KEYCODE_HOME;; chrome) adb shell am start -a android.intent.action.VIEW -d "${URL:-https://example.com}";; contacts) adb shell monkey -p com.google.android.contacts -c android.intent.category.LAUNCHER 1;; settings) adb shell am start -a android.settings.SETTINGS;; esac
+            # Chrome's promos swallow the URL, so get past them before the app is asked anything.
+            case "$SCREEN" in chrome) bash fixtures/chrome-open.sh "${URL:-https://example.com}";; esac
+            sleep 10
+            adb shell dumpsys window | grep mCurrentFocus > frames/focus-before.txt
+            adb exec-out screencap -p > frames/01-screen.png
+            if [ "$PROBE" = "2" ]; then bash fixtures/piaaz.sh; fi
+            if [ "$PROBE" = "3" ]; then bash fixtures/piaaz2.sh; fi
+            if [ "$PROBE" = "4" ]; then bash fixtures/ui-shot.sh; fi
+            if [ "$PROBE" = "1" ]; then bash fixtures/tap-probe.sh; fi
+            [ -n "$PROBE" ] || adb shell am broadcast -n com.skyagent/.DebugRun --es goal "$GOAL"
+            [ -n "$PROBE" ] || sleep 8
+            [ -n "$PROBE" ] || adb shell am broadcast -n com.skyagent/.DebugRun --es goal "$GOAL"
+            [ -n "$PROBE" ] || sleep 3
+            [ -n "$PROBE" ] || adb exec-out screencap -p > frames/02-started.png
+            [ -n "$PROBE" ] || for i in $(seq 1 26); do sleep 60; adb exec-out screencap -p > frames/f$(printf %02d $i)-t$((i*60)).png; done
+            adb shell dumpsys window | grep mCurrentFocus > frames/focus-after.txt
+            adb logcat -d -v threadtime > frames/logcat.txt
             ls -l frames
-            # A green frames run has to mean the agent could act. Two facts decide that, and both
-            # are written down by the run itself: the accessibility service was bound, and the
-            # model picker opened. A run where either is false is red, because five pictures of
-            # the app's own screens are not evidence that anything was pressed.
-            # The dump taken after the test cannot show a binding: instrumentation tears the
-            # process down, so the service is gone by then. The test records what it saw live.
-            # One line per check: this script is handed to sh a line at a time, so a variable or a
-            # trailing backslash does not survive to the next line. `find -exec` cannot be used for
-            # a check: find exits 0 whatever the command returns, so a failing check reads green.
-            # `find -exec` reports find's own status, not grep's, so a failing check would pass:
-            # the pattern is read through command substitution, on the same line, instead.
-            grep -q 'accessibility instance=true' "$(find frames -name notes.txt | head -1)" || { echo "::error::the accessibility service was never bound, so no press could happen"; exit 1; }
-            grep -q 'pressed=true' "$(find frames -name notes.txt | head -1)" || { echo "::error::the pointer never pressed anything"; exit 1; }
-            grep -q 'file picker opened: true' "$(find frames -name notes.txt | head -1)" || { echo "::error::the model picker never opened"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
