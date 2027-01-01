@@ -235,6 +235,8 @@ class ModelStore(private val context: Context) {
         private const val KEY_ONLINE = "downloader_on"
         private const val KEY_SPEECH = "speech_online_on"
 
-        fun gb(bytes: Long): String = String.format("%.2f GB", bytes / 1e9)
+        // A non-breaking space, so "1.27 GB" is never split across two lines: in an Arabic
+        // sentence the number and its unit are one run and must wrap as one.
+        fun gb(bytes: Long): String = String.format("%.2f\u00A0GB", bytes / 1e9)
     }
 }
