@@ -72,9 +72,12 @@ object LlmEngine : Engine {
         context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
         // Refuse before the load, with both numbers, instead of being killed mid-load.
         val needs = file.length() + (512L shl 20)
+        // The one message a phone at its limit shows, so it is in his language, with both
+        // numbers: what the model needs and what the phone has.
         require(memory.availMem > needs) {
-            "This model needs about ${gb(needs)} of free memory and the phone has " +
-                "${gb(memory.availMem)}. Close other apps, or use the Q4_K_M model."
+            "الموديل ده محتاج حوالي " + iso(gb(needs)) + " رام فاضية والتليفون فيه " +
+                iso(gb(memory.availMem)) + ". اقفل شوية تطبيقات، أو استخدم نسخة " +
+                iso("Q4_K_M") + "."
         }
         status.value = "بيحمّل ${file.name}…"
         impl = LlamaEngine(file)
