@@ -47,7 +47,9 @@ class DecisionsClientTest {
     fun `an option we never sent is a failure, not a pick`() {
         val out = DecisionsClient.parse(real.replace("\"choice\":\"e04\"", "\"choice\":\"e99\""), offered)
         assertTrue(out is DecisionsClient.Outcome.Failed)
-        assertTrue((out as DecisionsClient.Outcome.Failed).reason.contains("not an option we sent"))
+        // The wording is user copy and may be Arabic; what matters is that the failure names
+        // the choice it refused, so the panel can say which option came back.
+        assertTrue((out as DecisionsClient.Outcome.Failed).reason.contains("e99"))
     }
 
     @Test
