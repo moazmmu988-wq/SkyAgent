@@ -167,7 +167,7 @@ class OverlayService : Service() {
                 val listeningNow = line[3] as Boolean
                 val head = when {
                     ask != null -> getString(R.string.confirm, ask)
-                    listeningNow -> "Listening…"
+                    listeningNow -> "يسمعك"
                     else -> line[0] as String
                 }
                 status.text = if (heard.isBlank()) head else "$head\n$heard"

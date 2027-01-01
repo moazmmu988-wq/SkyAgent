@@ -15,6 +15,13 @@ object Theme {
     const val LIVE = 0xFFFF3C13.toInt()
     const val HOT = 0xFFFF6A48.toInt()
 
+    /** Their app surface in each theme: the app is lighter than their marketing page. */
+    const val SCREEN_LIGHT = 0xFFECEAE6.toInt()
+    const val SCREEN_DARK = 0xFF131417.toInt()
+    const val ROW_LIGHT = 0xFFDCDAD5.toInt()
+    const val ROW_DARK = 0xFF24272B.toInt()
+    const val INK = 0xFF0E0F11.toInt()
+
     /** Panel surface, its hairline, and the two button fills. */
     const val PANEL = 0xFF131417.toInt()
     const val PANEL_RING = 0xFF3A3D42.toInt()
@@ -23,10 +30,10 @@ object Theme {
     val ORB_STOPS = intArrayOf(0xFFC22F0D.toInt(), 0xFFD73311.toInt(), 0xFFE93811.toInt(), 0xFFF24113.toInt(), 0xFFFB4A19.toInt())
 
     /**
-     * Which edge the orb rests on. The reference anchors it inline-end, which is the LEFT
-     * edge in Arabic; the approved reference images show the right. One value, here.
+     * Which edge the orb rests on: the LEFT. Their Arabic layout puts it inline-end, which
+     * is the left edge, and that is what their own screens show. One value, here.
      */
-    val ORB_ON_RIGHT = true
+    val ORB_ON_RIGHT = false
 
     /**
      * The mark inside the orb. The reference letterform is theirs and is never reproduced;
