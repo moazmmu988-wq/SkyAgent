@@ -24,6 +24,25 @@ class DecisionsClientTest {
         assertEquals(0.9973, picked.probabilities["e04"]!!, 0.0001)
     }
 
+    // The Arabic responses, unmodified, from real calls: this is how he actually talks.
+    private val arabicBattery = """{"answers":{"next_action":{"confidence":0.993737804106078,"choice":"e04","probabilities":{"e07":0.0002470847751028417,"e13":0.001224998149632714,"e15":0.0003909165626682342,"e04":0.993737804106078,"e00":0.00036457173266256284,"e08":0.0004305728836525551},"type":"choice"}},"usage":{"total_tokens":588,"total_input_tokens":588,"total_output_tokens":0}}"""
+
+    private val arabicWifi = """{"answers":{"next_action":{"confidence":0.991322033768278,"choice":"e00","probabilities":{"e09":0.0005326711004283489,"e04":0.00039560299890688147,"e00":0.991322033768278,"e15":0.0010443386580082034},"type":"choice"}},"usage":{"total_tokens":588,"total_input_tokens":588,"total_output_tokens":0}}"""
+
+    @Test
+    fun `an Arabic goal about the battery comes back as the battery row`() {
+        val out = DecisionsClient.parse(arabicBattery, offered) as DecisionsClient.Outcome.Picked
+        assertEquals("e04", out.key)
+        assertEquals(0.9937, out.confidence, 0.0001)
+    }
+
+    @Test
+    fun `an Arabic goal naming Wi-Fi comes back as the row that contains it`() {
+        val out = DecisionsClient.parse(arabicWifi, offered) as DecisionsClient.Outcome.Picked
+        assertEquals("e00", out.key)
+        assertEquals(0.9913, out.confidence, 0.0001)
+    }
+
     @Test
     fun `an option we never sent is a failure, not a pick`() {
         val out = DecisionsClient.parse(real.replace("\"choice\":\"e04\"", "\"choice\":\"e99\""), offered)
