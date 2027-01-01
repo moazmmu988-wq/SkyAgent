@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 class OverlayService : Service() {
     private val scope = MainScope()
     private var panel: View? = null
+    private var anchor: OrbView? = null
     private val wm by lazy { getSystemService(WindowManager::class.java) }
     private val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT,
@@ -58,14 +59,26 @@ class OverlayService : Service() {
 
     private fun show() {
         val ui = ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault)
-        val status = TextView(ui).apply { setTextColor(Color.WHITE); maxLines = 6 }
+        val density = resources.displayMetrics.density
+        val status = TextView(ui).apply {
+            setTextColor(Theme.ASH)
+            textSize = 15f
+            maxLines = 6
+        }
         val goal = EditText(ui).apply {
             setHint(R.string.goal_hint)
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.LTGRAY)
+            setTextColor(Theme.BONE)
+            setHintTextColor(Theme.ASH)
+            textSize = 19f
         }
         fun button(label: Int, onClick: () -> Unit) = Button(ui).apply {
             setText(label)
+            textSize = 15f
+            background = GradientDrawable().apply {
+                cornerRadius = 60 * density
+                setColor(Theme.RAISED)
+            }
+            setTextColor(Theme.BONE)
             setOnClickListener { onClick() }
         }
         goal.setOnTouchListener { v, event ->
@@ -96,15 +109,50 @@ class OverlayService : Service() {
         }
         val root = LinearLayout(ui).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(32, 16, 32, 16)
+            setPadding((16 * density).toInt(), (18 * density).toInt(), (16 * density).toInt(), (14 * density).toInt())
             background = GradientDrawable().apply {
-                cornerRadius = 48f
-                setColor(0xEE1E293B.toInt())
+                cornerRadius = 30 * density
+                setColor(Theme.PANEL)
+                setStroke((1 * density).toInt(), Theme.PANEL_RING)
             }
             listOf(status, goal, confirm, controls).forEach { addView(it) }
         }
         panel = root
         wm.addView(root, params)
+
+        // The orb: 56dp, sitting half past the edge at rest, sliding in to 14dp while it
+        // listens and shrinking to 0.74 while it works.
+        val orb = OrbView(this).apply { setState(OrbView.State.REST) }
+        val size = (56 * density).toInt()
+        val metrics = resources.displayMetrics
+        val orbParams = WindowManager.LayoutParams(
+            size,
+            size,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        )
+        orbParams.gravity = android.view.Gravity.TOP or
+            (if (Theme.ORB_ON_RIGHT) android.view.Gravity.END else android.view.Gravity.START)
+        orbParams.y = (metrics.heightPixels * 0.33f).toInt()
+        orbParams.x = (if (Theme.ORB_ON_RIGHT) 1 else -1) * (size / 2)
+        wm.addView(orb, orbParams)
+        anchor = orb
+        scope.launch {
+            Voice.listening.collect { listening ->
+                orb.setState(if (listening) OrbView.State.LISTENING else OrbView.State.REST)
+                // At rest it hangs half past the edge; listening it slides to 14dp inset.
+                val inset = (14 * density).toInt()
+                orbParams.x = if (listening) {
+                    (if (Theme.ORB_ON_RIGHT) 1 else -1) * (size / 2 - inset)
+                } else {
+                    (if (Theme.ORB_ON_RIGHT) 1 else -1) * (size / 2)
+                }
+                runCatching { wm.updateViewLayout(orb, orbParams) }
+            }
+        }
         scope.launch {
             combine(
                 AgentController.log,

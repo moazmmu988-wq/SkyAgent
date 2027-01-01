@@ -214,6 +214,7 @@ object AgentController {
                     continue
                 }
                 service.pointAt(spot) // show the target before asking or pressing
+                service.morphTo(captured) // and become it, so the press looks deliberate
                 val label = service.labelOf(captured)
                 if (label != null && sensitive.any { label.contains(it, ignoreCase = true) } &&
                     !confirm("${action.op} \"${label.take(60)}\"")

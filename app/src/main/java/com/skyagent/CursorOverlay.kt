@@ -8,7 +8,9 @@ import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.PixelFormat
 import android.os.Build
 import android.view.View
@@ -32,29 +34,28 @@ class CursorOverlay(service: AccessibilityService) : View(service) {
     private var scale = 1f
     private val origin = IntArray(2)
 
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        setShadowLayer(6 * dp, 0f, 3 * dp, 0x66000000)
-    }
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF2563EB.toInt()
+    // The cursor is a travelling object, not a pointer: a bead with a trail that becomes
+    // the thing it is about to press.
+    private val bead = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 2.5f * dp
-        strokeJoin = Paint.Join.ROUND
+        strokeWidth = 1.5f * dp
+        color = 0xFFFF7858.toInt()
     }
-    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2563EB.toInt() }
+    private val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1AFF7858 }
+    private val ripplePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f * dp
+        color = Theme.HOT
+    }
 
-    // Arrow shape with its tip at (0, 0)
-    private val arrow = Path().apply {
-        moveTo(0f, 0f)
-        lineTo(0f, 26 * dp)
-        lineTo(6.5f * dp, 20 * dp)
-        lineTo(11 * dp, 30 * dp)
-        lineTo(15.5f * dp, 28 * dp)
-        lineTo(11 * dp, 18.5f * dp)
-        lineTo(19 * dp, 18 * dp)
-        close()
-    }
+    /** Where the bead is becoming: the target's box, grown by 12dp, at its own corner radius. */
+    private var target: RectF? = null
+    private var targetRadius = 0f
+    private var morph = 0f
+    private val trail = ArrayDeque<FloatArray>()
 
     fun show() {
         if (shown) return
@@ -96,16 +97,30 @@ class CursorOverlay(service: AccessibilityService) : View(service) {
             val u = 1 - t
             cx = u * u * sx + 2 * u * t * mx + t * t * tx
             cy = u * u * sy + 2 * u * t * my + t * t * ty
+            trail.addLast(floatArrayOf(cx, cy))
+            while (trail.size > 6) trail.removeFirst()
         }
     }
 
-    /** Presses the pointer in and sends out a ripple. */
+    /** Becomes the target: the box it is about to press, at the target's own corner radius. */
+    suspend fun morphTo(box: RectF?, radius: Float) {
+        show()
+        target = box
+        targetRadius = radius
+        tween(180, PathInterpolator(0.2f, 0.8f, 0.2f, 1f)) { t -> morph = t }
+    }
+
+    /** Presses: a small squash and a ripple, then back to a bead. */
     suspend fun tap() {
         show()
-        tween(380, LinearInterpolator()) { t ->
+        tween(300, LinearInterpolator()) { t ->
             ripple = t
-            scale = 1f - 0.25f * sin(PI * t).toFloat()
+            scale = 1f - 0.09f * sin(PI * t).toFloat()
         }
+        ripple = 1f
+        if (target != null) tween(160, LinearInterpolator()) { t -> morph = 1f - t }
+        target = null
+        invalidate()
     }
 
     private suspend fun tween(ms: Long, curve: TimeInterpolator, frame: (Float) -> Unit) {
@@ -131,15 +146,59 @@ class CursorOverlay(service: AccessibilityService) : View(service) {
         getLocationOnScreen(origin)
         val px = cx - origin[0]
         val py = cy - origin[1]
-        if (ripple < 1f) {
-            ring.alpha = ((1f - ripple) * 170).toInt()
-            canvas.drawCircle(px, py, (8 + 34 * ripple) * dp, ring)
+
+        if (morph > 0f) {
+            val box = target
+            if (box != null) {
+                val left = box.left - origin[0]
+                val top = box.top - origin[1]
+                val r = RectF(left, top, left + box.width(), top + box.height())
+                // Cross-fade in: the bead becomes a glass rim around the thing it will press,
+                // so the target stays readable underneath.
+                glass.alpha = (morph * 26).toInt()
+                canvas.drawRoundRect(r, targetRadius, targetRadius, glass)
+                rim.alpha = (morph * 255).toInt()
+                canvas.drawRoundRect(r, targetRadius, targetRadius, rim)
+            }
         }
-        canvas.save()
-        canvas.translate(px, py)
-        canvas.scale(scale, scale)
-        canvas.drawPath(arrow, fill)
-        canvas.drawPath(arrow, edge)
-        canvas.restore()
+        if (morph < 0.6f) {
+            // Trail: the same bead, slower and softer, fading to nothing at the far end.
+            var i = 0
+            for (p in trail) {
+                val age = (i + 1f) / (trail.size + 1f)
+                trailPaint.shader = RadialGradient(
+                    p[0] - origin[0], p[1] - origin[1], 9 * dp * (0.6f + age),
+                    intArrayOf(((0.28f * age) * 255).toInt() shl 24 or 0xFF5F38.toInt(), 0x00000000),
+                    floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(p[0] - origin[0], p[1] - origin[1], 9 * dp * (0.6f + age), trailPaint)
+                i++
+            }
+            val fade = 1f - morph / 0.6f
+            glow.alpha = (150 * fade).toInt()
+            glow.shader = RadialGradient(
+                px, py, 20 * dp,
+                intArrayOf(0x99FF3C13.toInt(), 0x00FF3C13), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(px, py, 20 * dp, glow)
+            bead.alpha = (255 * fade).toInt()
+            bead.shader = RadialGradient(
+                px, py, 9 * dp,
+                intArrayOf(0xFFFFE6DA.toInt(), 0xFFFF9273.toInt(), 0xFFFF5F38.toInt(), 0xFFFF3C13.toInt()),
+                floatArrayOf(0f, 0.42f, 0.72f, 1f), Shader.TileMode.CLAMP
+            )
+            canvas.save()
+            canvas.translate(px, py)
+            canvas.scale(scale * 1.025f, scale * 0.91f)
+            canvas.drawCircle(0f, 0f, 9 * dp, bead)
+            canvas.restore()
+        }
+        if (ripple < 1f) {
+            ripplePaint.alpha = ((1f - ripple) * 200).toInt()
+            val centre = target ?: return
+            val cxp = (centre.left + centre.right) / 2 - origin[0]
+            val cyp = (centre.top + centre.bottom) / 2 - origin[1]
+            canvas.drawCircle(cxp, cyp, (18 + 30 * ripple) * dp, ripplePaint)
+        }
     }
 }

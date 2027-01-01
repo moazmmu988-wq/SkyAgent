@@ -48,6 +48,8 @@ class AgentAccessibilityService : AccessibilityService() {
         val top: Int,
         val right: Int,
         val bottom: Int,
+        /** Corner radius for the cursor's morph. */
+        val radius: Float,
     )
 
     /** Records the element an id points at right now, before anything else can move. */
@@ -61,6 +63,10 @@ class AgentAccessibilityService : AccessibilityService() {
             text = n.text?.toString().orEmpty(),
             label = wordsOf(n),
             left = r.left, top = r.top, right = r.right, bottom = r.bottom,
+            // The accessibility tree does not expose a corner radius. This is a fallback, not a
+            // measurement: the element's own height capped at half, which is what a Material
+            // row looks like anyway. Do not read it as the app's real radius.
+            radius = r.height().coerceAtMost(r.width()) / 2f,
         )
     }
 
@@ -105,6 +111,17 @@ class AgentAccessibilityService : AccessibilityService() {
         val r = Rect().also { n.getBoundsInScreen(it) }
         if (!usable(r)) return
         cursor.moveTo(r.exactCenterX(), r.exactCenterY())
+    }
+
+    /** Turns the cursor into the target's box, 12dp around it, at its own corner radius. */
+    suspend fun morphTo(t: Target) {
+        val pad = 12 * resources.displayMetrics.density
+        cursor.morphTo(
+            android.graphics.RectF(
+                t.left - pad, t.top - pad, t.right + pad, t.bottom + pad,
+            ),
+            t.radius,
+        )
     }
 
     /** Moves the pointer to an already-checked point on the screen. */
