@@ -70,6 +70,31 @@ object AgentController {
         answer?.complete(allow)
     }
 
+    /** One cloud decision, or the reason there is none. Never throws: a failure is a fallback. */
+    private suspend fun cloudDecision(
+        goal: String,
+        shown: List<Element>,
+        candidates: List<Action>,
+    ): CloudSelector.Result {
+        val context = AgentAccessibilityService.instance
+            ?: return CloudSelector.Result.Unavailable("the accessibility service is off", false)
+        val key = ApiKeyStore.load(context) ?: return CloudSelector.Result.Unavailable("no API key saved", false)
+        val client = DecisionsClient { key }
+        val body = DecisionPrompt.body(
+            goal = goal,
+            appLabel = AgentAccessibilityService.instance?.currentAppLabel().orEmpty(),
+            appPackage = AgentAccessibilityService.instance?.currentApp().orEmpty(),
+            elements = shown,
+            candidates = candidates,
+        )
+        val keys = CloudSelector.keys(candidates)
+        return try {
+            CloudSelector.decide(client.decide(body, keys.keys), keys)
+        } catch (e: Exception) {
+            CloudSelector.Result.Unavailable(e.message ?: "the request failed", true)
+        }
+    }
+
     private fun say(line: String, speak: Boolean = false) {
         log.value = (log.value.lines() + line).takeLast(4).joinToString("\n")
         if (speak) Voice.speak(line)
@@ -110,25 +135,46 @@ object AgentController {
             )
 
             say("Step $step: thinking…")
-            val raw = withContext(Dispatchers.Default) {
-                engine.score(prompt, candidates.map { it.text })
-            }
-            val scores = raw?.takeIf { ScoreCheck.usable(it, candidates.size) }
-            if (scores == null) {
-                // The engine refused the prompt. Saying "not sure" here would be a lie: it never
-                // read the screen, and a 1/N confidence is not a decision.
-                say("I couldn't read this screen. Stopping", speak = true)
-                return
-            }
-            val decision = Selector.decide(scores, candidates, calibration)
-            val action = decision.action ?: run {
-                val percent = (decision.confidence * 100).roundToInt()
-                val pick = decision.best
-                if (!confirm("Not sure ($percent%): ${describe(pick, service)}?")) {
-                    say("Handed back to you", speak = true)
-                    return
+            // The cloud decides when it can, the model on the phone decides when it cannot.
+            val cloud = cloudDecision(goal, shown, candidates)
+            var percent = 0
+            val action = when (cloud) {
+                is CloudSelector.Result.Act -> {
+                    percent = (cloud.confidence * 100).roundToInt()
+                    cloud.action
                 }
-                pick
+                is CloudSelector.Result.Ask -> {
+                    percent = (cloud.confidence * 100).roundToInt()
+                    val pick = cloud.best ?: candidates.last()
+                    if (!confirm("Not sure ($percent%): ${describe(pick, service)}?")) {
+                        say("Handed back to you", speak = true)
+                        return
+                    }
+                    pick
+                }
+                is CloudSelector.Result.Unavailable -> {
+                    say("Step $step: offline (${cloud.reason})")
+                    val raw = withContext(Dispatchers.Default) {
+                        engine.score(prompt, candidates.map { it.text })
+                    }
+                    val scores = raw?.takeIf { ScoreCheck.usable(it, candidates.size) }
+                    if (scores == null) {
+                        // The engine refused the prompt. Saying "not sure" here would be a lie:
+                        // it never read the screen, and a 1/N confidence is not a decision.
+                        say("I couldn't read this screen. Stopping", speak = true)
+                        return
+                    }
+                    val decision = Selector.decide(scores, candidates, calibration)
+                    percent = (decision.confidence * 100).roundToInt()
+                    decision.action ?: run {
+                        val pick = decision.best
+                        if (!confirm("Not sure ($percent%): ${describe(pick, service)}?")) {
+                            say("Handed back to you", speak = true)
+                            return
+                        }
+                        pick
+                    }
+                }
             }
 
             when (action.op) {
@@ -198,7 +244,6 @@ object AgentController {
 
             val after = if (ok) waitForChange(service, elements) else null
             lastLanded = after != null
-            val percent = (decision.confidence * 100).roundToInt()
             history.add("${action.text} $percent% " + (if (after != null) "changed the screen" else "changed nothing"))
             while (history.size > 6) history.removeFirst()
             say(

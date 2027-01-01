@@ -211,6 +211,16 @@ class AgentAccessibilityService : AccessibilityService() {
     /** The package of the app the user is looking at. */
     fun currentApp(): String = target()?.packageName?.toString().orEmpty()
 
+    /** The name a person would call that app, so the model is told "Settings", not a package. */
+    fun currentAppLabel(): String {
+        val pkg = currentApp()
+        if (pkg.isEmpty()) return ""
+        return runCatching {
+            val info = packageManager.getApplicationInfo(pkg, 0)
+            packageManager.getApplicationLabel(info).toString()
+        }.getOrDefault("")
+    }
+
     /** Launcher entries, so a goal that names an app can offer opening it. */
     fun launchableApps(): List<String> = apps
 
