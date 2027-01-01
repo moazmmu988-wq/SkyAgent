@@ -249,7 +249,7 @@ class MainActivity : ComponentActivity() {
             Modifier
                 .fillMaxWidth()
                 .background(
-                    Color(if (live) Theme.BONE else Theme.RAISED),
+                    Color(if (live) Theme.ROW_LIGHT else Theme.RAISED),
                     RoundedCornerShape(60.dp),
                 )
                 .padding(horizontal = 20.dp, vertical = 18.dp),
@@ -263,7 +263,7 @@ class MainActivity : ComponentActivity() {
             Text(
                 note,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(if (live) Theme.ASH else Theme.ASH),
+                color = Color(if (live) Theme.INK_MUTED else Theme.ASH),
             )
         }
     }

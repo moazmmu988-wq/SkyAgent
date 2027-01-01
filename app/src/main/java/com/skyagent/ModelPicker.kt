@@ -41,23 +41,23 @@ fun ModelPicker(store: ModelStore) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
-            Switch(checked = online, onCheckedChange = { store.setOnline(it) })
             Text(
                 if (online) "تنزيل الموديلات شغّال: huggingface.co، ملفات الموديل بس"
                 else "تنزيل الموديلات مقفول",
                 style = MaterialTheme.typography.bodySmall,
             )
+            Switch(checked = online, onCheckedChange = { store.setOnline(it) })
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
-            Switch(checked = speechOnline, onCheckedChange = { store.setSpeechOnline(it) })
             Text(
                 if (speechOnline) "التعرّف الأونلاين شغّال: بيشتغل بس لما تعرّف التليفون يغلط"
                 else "التعرّف الأونلاين مقفول: التعرّف بيفضل على التليفون",
                 style = MaterialTheme.typography.bodySmall,
             )
+            Switch(checked = speechOnline, onCheckedChange = { store.setSpeechOnline(it) })
         }
         for (option in ModelCatalog.options) {
             val status = statuses[option.id] ?: ModelStore.Status(ModelStore.State.ABSENT)

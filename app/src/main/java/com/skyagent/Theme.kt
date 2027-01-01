@@ -22,6 +22,9 @@ object Theme {
     const val ROW_DARK = 0xFF24272B.toInt()
     const val INK = 0xFF0E0F11.toInt()
 
+    /** A second text colour on the light rows: dark enough to read, quiet enough not to shout. */
+    const val INK_MUTED = 0xFF5A5D63.toInt()
+
     /** Panel surface, its hairline, and the two button fills. */
     const val PANEL = 0xFF131417.toInt()
     const val PANEL_RING = 0xFF3A3D42.toInt()

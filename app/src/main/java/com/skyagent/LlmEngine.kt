@@ -18,7 +18,7 @@ import java.io.File
  * whichever [Engine] is loaded - today always llama.cpp.
  */
 object LlmEngine : Engine {
-    val status = MutableStateFlow("No model loaded")
+    val status = MutableStateFlow("مفيش موديل محمّل")
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
@@ -38,7 +38,7 @@ object LlmEngine : Engine {
                     ?: error("Import a model first")
                 open(context, file)
             } catch (e: Throwable) {
-                status.value = "Failed: ${e.message}"
+                status.value = "فشل: ${e.message}"
             }
         }
     }
@@ -51,7 +51,7 @@ object LlmEngine : Engine {
         release()
         dir.deleteRecursively()
         dir.mkdirs()
-        status.value = "Copying $picked…"
+        status.value = "بينسخ $picked…"
         val part = File(dir, "$picked.part")
         checkNotNull(context.contentResolver.openInputStream(uri)).use { input ->
             part.outputStream().use { input.copyTo(it) }
@@ -76,22 +76,22 @@ object LlmEngine : Engine {
             "This model needs about ${gb(needs)} of free memory and the phone has " +
                 "${gb(memory.availMem)}. Close other apps, or use the Q4_K_M model."
         }
-        status.value = "Loading ${file.name}…"
+        status.value = "بيحمّل ${file.name}…"
         impl = LlamaEngine(file)
         val calibration = Selector.calibration(file.name)
         status.value = buildString {
-            append("Ready: ${file.name}")
-            if (!calibration.calibrated) append(" (uncalibrated, expect unsure steps)")
+            append("جاهز: ${file.name}")
+            if (!calibration.calibrated) append(" (مش معايَر، توقّع خطوات مش متأكدة)")
         }
     }
 
     @Synchronized
     override fun score(prompt: String, candidates: List<String>): DoubleArray? =
-        checkNotNull(impl) { "Load a model first" }.score(prompt, candidates)
+        checkNotNull(impl) { "حمّل موديل الأول" }.score(prompt, candidates)
 
     @Synchronized
     override fun generate(prompt: String, maxTokens: Int): String =
-        checkNotNull(impl) { "Load a model first" }.generate(prompt, maxTokens)
+        checkNotNull(impl) { "حمّل موديل الأول" }.generate(prompt, maxTokens)
 
     @Synchronized
     override fun close() = release()
