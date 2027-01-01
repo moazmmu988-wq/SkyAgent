@@ -52,15 +52,28 @@ adb shell am start -n "$PKG/.MainActivity"
 sleep 12
 
 tap_text "حمّل الموديل المحفوظ" || echo "::warning::the load button was never found"
-for _ in $(seq 1 30); do
-  dump | grep -q "جاهز:" && break
+READY=0
+for _ in $(seq 1 24); do
+  xml=$(dump)
+  printf '%s' "$xml" | grep -o 'text="[^"]*"' | grep -E "جاهز:|فشل:|بيحمّل|بينسخ" | head -3
+  printf '%s' "$xml" | grep -q "جاهز:" && { READY=1; break; }
   sleep 5
 done
-dump | grep -q "جاهز:" || echo "::warning::the model did not report itself ready"
+echo "model ready=$READY"
 
-# The button lives at the foot of the page.
-for _ in 1 2 3; do adb shell input swipe 540 1700 540 800 300; sleep 2; done
-tap_text "شغّل التحكم العائم" || echo "::warning::the panel button was never found"
+# The button lives at the foot of the page, which is long.
+for _ in $(seq 1 8); do adb shell input swipe 540 1700 540 700 250; sleep 2; done
+HOW=""
+if tap_text "شغّل التحكم العائم"; then
+  HOW="button pressed"
+else
+  # The button is disabled unless a model is loaded. If the model would not load on this
+  # emulator, start the same service the button starts, and say so in the record.
+  adb shell am start-foreground-service -n "$PKG/.OverlayService"
+  HOW="service started directly (button disabled: model ready=$READY)"
+fi
+echo "$HOW" > frames/u05-how.txt
+echo "how: $HOW"
 sleep 10
 
 adb exec-out screencap -p > frames/u05-panel.png
