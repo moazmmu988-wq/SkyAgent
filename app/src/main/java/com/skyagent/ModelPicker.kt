@@ -33,9 +33,8 @@ fun ModelPicker(store: ModelStore) {
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            "The network has exactly two uses, each with its own switch: fetching a model file, and " +
-                "online speech recognition when the phone's own Arabic recognition misses. The model " +
-                "itself runs on this phone.",
+            "الشبكة ليها استعمالين بالظبط، وكل واحد ليه مفتاح لوحده: تنزيل ملف موديل، والتعرّف " +
+                "الأونلاين على الكلام لما تعرّف التليفون نفسه يغلط. الموديل نفسه بيشتغل على التليفون ده.",
             style = MaterialTheme.typography.bodySmall,
         )
         Row(
@@ -44,8 +43,8 @@ fun ModelPicker(store: ModelStore) {
         ) {
             Switch(checked = online, onCheckedChange = { store.setOnline(it) })
             Text(
-                if (online) "Model downloader on: huggingface.co, model files only"
-                else "Model downloader off",
+                if (online) "تنزيل الموديلات شغّال: huggingface.co، ملفات الموديل بس"
+                else "تنزيل الموديلات مقفول",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -55,8 +54,8 @@ fun ModelPicker(store: ModelStore) {
         ) {
             Switch(checked = speechOnline, onCheckedChange = { store.setSpeechOnline(it) })
             Text(
-                if (speechOnline) "Online speech on: used only when the phone's own Arabic recognition misses"
-                else "Online speech off: recognition stays on the phone",
+                if (speechOnline) "التعرّف الأونلاين شغّال: بيشتغل بس لما تعرّف التليفون يغلط"
+                else "التعرّف الأونلاين مقفول: التعرّف بيفضل على التليفون",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -65,25 +64,25 @@ fun ModelPicker(store: ModelStore) {
             HorizontalDivider()
             Text("${option.title} · ${option.tag}", style = MaterialTheme.typography.titleSmall)
             Text(
-                "Storage ${ModelStore.gb(option.sizeBytes)} · " +
-                    "needs about ${ModelStore.gb(option.ramBytes)} of free memory · ${option.license}",
+                "مساحة ${ModelStore.gb(option.sizeBytes)} · " +
+                    "محتاج حوالي ${ModelStore.gb(option.ramBytes)} رام فاضية · ${option.license}",
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(option.note, style = MaterialTheme.typography.bodySmall)
             if (freeRam > 0 && freeRam < option.ramBytes) {
                 Text(
-                    "This phone has ${ModelStore.gb(freeRam)} free right now, so this one will " +
-                        "probably refuse to load. It can still be downloaded.",
+                    "التليفون فيه ${ModelStore.gb(freeRam)} فاضية دلوقتي، فالأغلب ده مش هيتحمّل. " +
+                        "بس ينفع تنزّله.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
             when (status.state) {
                 ModelStore.State.READY -> {
-                    Text("Ready on this phone", style = MaterialTheme.typography.bodySmall)
+                    Text("جاهز على التليفون ده", style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(
                         onClick = { store.delete(option) },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Delete (frees ${ModelStore.gb(option.sizeBytes)})") }
+                    ) { Text("امسح (بيفضي ${ModelStore.gb(option.sizeBytes)})") }
                 }
                 ModelStore.State.DOWNLOADING -> {
                     LinearProgressIndicator(progress = { status.fraction }, modifier = Modifier.fillMaxWidth())
@@ -93,25 +92,25 @@ fun ModelPicker(store: ModelStore) {
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedButton(onClick = { store.cancel() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Pause")
+                        Text("وقّف مؤقتًا")
                     }
                 }
                 ModelStore.State.VERIFYING -> {
                     LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth())
-                    Text("Checking the file against its published hash…", style = MaterialTheme.typography.bodySmall)
+                    Text("بيتأكد من الملف على البصمة المنشورة…", style = MaterialTheme.typography.bodySmall)
                 }
                 ModelStore.State.FAILED -> {
                     Text(status.message, style = MaterialTheme.typography.bodySmall)
                     Button(onClick = { store.download(option) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Try again")
+                        Text("جرّب تاني")
                     }
                 }
                 ModelStore.State.ABSENT -> {
                     val resume = status.bytes > 0
                     Text(
-                        "Downloading this leaves ${ModelStore.gb(free - option.sizeBytes)} free " +
-                            "of the ${ModelStore.gb(free)} on this phone. Needs about " +
-                            "${ModelStore.gb(maxOf(2L shl 30, option.sizeBytes + (300L shl 20)))} free to start.",
+                        "لو نزّلته هيبقى فاضي ${ModelStore.gb(free - option.sizeBytes)} " +
+                            "من ${ModelStore.gb(free)} على التليفون. محتاج حوالي " +
+                            "${ModelStore.gb(maxOf(2L shl 30, option.sizeBytes + (300L shl 20)))} فاضية عشان يبدأ.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Button(
@@ -121,9 +120,9 @@ fun ModelPicker(store: ModelStore) {
                     ) {
                         Text(
                             when {
-                                !online -> "Switch the downloader on to download this"
-                                resume -> "Resume (${ModelStore.gb(status.bytes)} already here)"
-                                else -> "Download ${ModelStore.gb(option.sizeBytes)}"
+                                !online -> "افتح تنزيل الموديلات عشان تنزّله"
+                                resume -> "كمّل (${ModelStore.gb(status.bytes)} موجود خلاص)"
+                                else -> "نزّل ${ModelStore.gb(option.sizeBytes)}"
                             }
                         )
                     }
@@ -131,24 +130,23 @@ fun ModelPicker(store: ModelStore) {
             }
         }
         HorizontalDivider()
-        Text("Model check", style = MaterialTheme.typography.titleSmall)
+        Text("اختبار الموديل", style = MaterialTheme.typography.titleSmall)
         val check by ModelSelfTest.result.collectAsState()
         val checking by ModelSelfTest.running.collectAsState()
         Text(
-            "Asks the loaded model one question with a made-up screen and shows what it " +
-                "answered and how sure it was. If a goal misbehaves, this says whether the " +
-                "model is answering at all.",
+            "بيسأل الموديل المحمّل سؤال واحد بشاشة متخيّلة وبيوريك ردّه وإد إيه كان واثق. " +
+                "لو هدف مش ماشي صح، ده بيقولك إذا كان الموديل بيرد أصلًا ولا لأ.",
             style = MaterialTheme.typography.bodySmall,
         )
         Button(
             onClick = { ModelSelfTest.run() },
             enabled = LlmEngine.ready && !checking,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (checking) "Asking…" else "Answer one prompt") }
+        ) { Text(if (checking) "بيسأل…" else "جاوب على سؤال") }
         if (check.isNotEmpty()) Text(check, style = MaterialTheme.typography.bodySmall)
         Text(
-            "Models come from huggingface.co, and online speech recognition is the only " +
-                "other network use. The model itself runs on this phone.",
+            "الموديلات بتيجي من huggingface.co، والتعرّف الأونلاين على الكلام هو الاستعمال " +
+                "التاني الوحيد للشبكة. الموديل نفسه بيشتغل على التليفون ده.",
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(top = 4.dp),
         )

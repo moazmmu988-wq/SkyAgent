@@ -1,24 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SkyAgent</string>
-    <string name="a11y_desc">Reads the screen and taps or types for you, only while a goal you started is running. The model runs on this phone.</string>
-    <string name="model_title">Local model</string>
-    <string name="import_model">Import a .gguf model file</string>
-    <string name="load_saved">Load saved model</string>
-    <string name="permissions_title">Permissions</string>
-    <string name="perm_accessibility">Accessibility service</string>
-    <string name="perm_overlay">Display over other apps</string>
-    <string name="perm_notifications">Notifications</string>
+    <string name="a11y_desc">بيقرا الشاشة ويدوس أو يكتب بدالك، بس وقت ما يكون فيه هدف شغّال إنت بدأته. الموديل بيشتغل على التليفون ده.</string>
+    <string name="key_how">دوس Create API key، انسخ المفتاح وارجع. سكاي بيلقطه لوحده.</string>
+    <string name="model_title">الموديل المحلي</string>
+    <string name="import_model">استورد ملف موديل .gguf</string>
+    <string name="load_saved">حمّل الموديل المحفوظ</string>
+    <string name="permissions_title">الأذونات</string>
+    <string name="perm_accessibility">خدمة الوصول (Accessibility)</string>
+    <string name="perm_overlay">الرسم فوق التطبيقات</string>
+    <string name="perm_notifications">الإشعارات</string>
     <string name="start_overlay">شغّل التحكم العائم</string>
-    <string name="overlay_running">SkyAgent control is on screen</string>
+    <string name="overlay_running">تحكم سكاي شغّال على الشاشة</string>
     <string name="goal_hint">تحب أعمل إيه؟</string>
     <string name="mic">🎤</string>
-    <string name="perm_mic">Microphone (to speak the goal)</string>
+    <string name="perm_mic">المايك (عشان تقول الهدف بصوتك)</string>
     <string name="run">نفّذ</string>
     <string name="stop">وقف</string>
     <string name="close">اقفل</string>
     <string name="allow">موافق</string>
     <string name="deny">لا</string>
     <string name="confirm">هل أنفّذ؟\n%1$s</string>
-    <string name="voice_notes">Speak the goal: tap the mic in the panel and say it in Arabic. If it is talking, tapping the mic stops it and takes your voice instead. A spoken yes never confirms a sensitive action — that still needs a tap on Allow. On-device Arabic recognition needs the phone\'s speech pack and is weaker on Egyptian dialect than on formal Arabic; when it misses, online recognition takes over if its own switch is on.</string>
+    <string name="voice_notes">قول الهدف: دوس على المايك في اللوحة وقوله بالمصري. لو سكاي بيتكلم، الدوسة بتوقفه وتاخد صوتك مكانه. كلمة أيوه بالصوت ما بتوافقش على خطوة حسّاسة، دي لسه محتاجة دوسة على موافق. التعرّف على العربي على التليفون محتاج حزمة الكلام في التليفون وبيقصر مع اللهجة المصرية عن الفصحى؛ ولما يغلط، التعرّف الأونلاين بياخد مكانه لو المفتاح بتاعه مفتوح.</string>
 </resources>

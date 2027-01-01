@@ -11,9 +11,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -31,18 +32,58 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * The screen is the reference's, not Material's: every colour comes from [Theme], so the
+ * accent is the orange-red and the page is bone (or near-black), never a Material tint.
+ * The whole page is laid out right to left because the app speaks Arabic.
+ */
+private fun skyScheme(dark: Boolean) = if (dark) darkColorScheme(
+    primary = Color(Theme.LIVE),
+    onPrimary = Color(Theme.NIGHT),
+    primaryContainer = Color(Theme.RAISED),
+    onPrimaryContainer = Color(Theme.BONE),
+    secondary = Color(Theme.HOT),
+    onSecondary = Color(Theme.NIGHT),
+    background = Color(Theme.SCREEN_DARK),
+    onBackground = Color(Theme.BONE),
+    surface = Color(Theme.SCREEN_DARK),
+    onSurface = Color(Theme.BONE),
+    surfaceVariant = Color(Theme.SLAB),
+    onSurfaceVariant = Color(Theme.SOFT),
+    outline = Color(Theme.PANEL_RING),
+) else lightColorScheme(
+    primary = Color(Theme.LIVE),
+    onPrimary = Color(Theme.NIGHT),
+    primaryContainer = Color(Theme.ROW_LIGHT),
+    onPrimaryContainer = Color(Theme.INK),
+    secondary = Color(Theme.HOT),
+    onSecondary = Color(Theme.NIGHT),
+    background = Color(Theme.SCREEN_LIGHT),
+    onBackground = Color(Theme.INK),
+    surface = Color(Theme.SCREEN_LIGHT),
+    onSurface = Color(Theme.INK),
+    surfaceVariant = Color(Theme.ROW_LIGHT),
+    onSurfaceVariant = Color(Theme.INK),
+    outline = Color(Theme.ASH),
+)
 
 class MainActivity : ComponentActivity() {
     private var resumes by mutableIntStateOf(0)
@@ -65,8 +106,12 @@ class MainActivity : ComponentActivity() {
         val store = ModelStore(applicationContext)
         setContent {
             LaunchedEffect(Unit) { store.refresh() }
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                Surface(Modifier.fillMaxSize()) { key(resumes) { Home(store) } }
+            MaterialTheme(colorScheme = skyScheme(isSystemInDarkTheme())) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        key(resumes) { Home(store) }
+                    }
+                }
             }
         }
     }
@@ -122,6 +167,9 @@ class MainActivity : ComponentActivity() {
      * one primary pill and a plain text button under it, and the honest footnote on the same
      * screen. Theirs is the shape; the words are Egyptian, and the two providers we cannot
      * serve yet are greyed rather than offered.
+     *
+     * Right to left: the first tab (ابدأ) sits on the right, so the reader meets the journey
+     * in the order it happens, and each row puts the provider name on the right.
      */
     @Composable
     private fun CloudKey() {
@@ -129,10 +177,22 @@ class MainActivity : ComponentActivity() {
         var asking by remember { mutableStateOf(false) }
         var saved by remember { mutableStateOf(ApiKeyStore.has(this)) }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("المفتاح   الكلام   السماح   ابدأ", style = MaterialTheme.typography.labelLarge)
-            Text("عقل من جوجل، مجاني بحد يومي.\nبياخد دقيقة.", style = MaterialTheme.typography.headlineMedium)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Text("ابدأ", style = MaterialTheme.typography.labelLarge)
+                Text("السماح", style = MaterialTheme.typography.labelLarge)
+                Text("الكلام", style = MaterialTheme.typography.labelLarge)
+                Text("المفتاح", style = MaterialTheme.typography.labelLarge)
+            }
             Text(
-                "دوس Create API key، انسخ المفتاح وارجع. سكاي بيلقطه لوحده.",
+                "عقل من جوجل،\nمجاني بحد يومي.\nبياخد دقيقة.",
+                style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 34.sp),
+                textAlign = TextAlign.Start,
+            )
+            Text(
+                stringResource(R.string.key_how),
                 style = MaterialTheme.typography.bodyMedium,
             )
             ProviderRow("Gemini", "مجاني، من جوجل", live = true)
@@ -189,8 +249,7 @@ class MainActivity : ComponentActivity() {
             Modifier
                 .fillMaxWidth()
                 .background(
-                    if (live) androidx.compose.ui.graphics.Color(0xFFECEAE6)
-                    else androidx.compose.ui.graphics.Color(0xFF24272B),
+                    Color(if (live) Theme.BONE else Theme.RAISED),
                     RoundedCornerShape(60.dp),
                 )
                 .padding(horizontal = 20.dp, vertical = 18.dp),
@@ -199,14 +258,12 @@ class MainActivity : ComponentActivity() {
             Text(
                 name,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (live) androidx.compose.ui.graphics.Color(0xFF0E0F11)
-                else androidx.compose.ui.graphics.Color(0xFF969AA1),
+                color = Color(if (live) Theme.INK else Theme.ASH),
             )
             Text(
                 note,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (live) androidx.compose.ui.graphics.Color(0xFF5A5D63)
-                else androidx.compose.ui.graphics.Color(0xFF969AA1),
+                color = Color(if (live) Theme.ASH else Theme.ASH),
             )
         }
     }
