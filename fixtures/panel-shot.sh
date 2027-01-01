@@ -51,7 +51,21 @@ adb shell "run-as $PKG ls -l files/model"
 adb shell am start -n "$PKG/.MainActivity"
 sleep 12
 
-tap_text "حمّل الموديل المحفوظ" || echo "::warning::the load button was never found"
+find_by_scrolling() {
+  local want="$1" i
+  for i in $(seq 1 10); do
+    if dump | tr '>' '\n' | grep -q "text=\"$want\""; then
+      echo "found $want after $i swipes"
+      return 0
+    fi
+    adb shell input swipe 540 1700 540 700 250
+    sleep 2
+  done
+  return 1
+}
+
+find_by_scrolling "حمّل الموديل المحفوظ" || echo "::warning::the load button was never found"
+tap_text "حمّل الموديل المحفوظ" || echo "::warning::the load button could not be pressed"
 READY=0
 for _ in $(seq 1 24); do
   xml=$(dump)
@@ -62,7 +76,7 @@ done
 echo "model ready=$READY"
 
 # The button lives at the foot of the page, which is long.
-for _ in $(seq 1 8); do adb shell input swipe 540 1700 540 700 250; sleep 2; done
+find_by_scrolling "شغّل التحكم العائم" || echo "::warning::the panel button is not on the page"
 HOW=""
 if tap_text "شغّل التحكم العائم"; then
   HOW="button pressed"
