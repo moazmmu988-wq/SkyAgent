@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity() {
             ) { Text("افتح صفحة جوجل") }
             if (saved) {
                 Text("المفتاح محفوظ", style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = { ApiKeyStore.clear(this); saved = false }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { ApiKeyStore.clear(this@MainActivity); saved = false }, modifier = Modifier.fillMaxWidth()) {
                     Text("امسح المفتاح")
                 }
             } else if (!asking) {
@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
                 Button(
                     onClick = {
                         if (typed.isNotBlank()) {
-                            ApiKeyStore.save(this, typed)
+                            ApiKeyStore.save(this@MainActivity, typed)
                             typed = ""
                             asking = false
                             saved = true
