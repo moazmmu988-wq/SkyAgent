@@ -97,7 +97,8 @@ jobs:
             sleep 10
             adb shell dumpsys window | grep mCurrentFocus > frames/focus-before.txt
             adb exec-out screencap -p > frames/01-screen.png
-            [ -z "$PROBE" ] || bash fixtures/tap-probe.sh
+            if [ "$PROBE" = "2" ]; then bash fixtures/piaaz.sh; fi
+            if [ "$PROBE" = "1" ]; then bash fixtures/tap-probe.sh; fi
             [ -n "$PROBE" ] || adb shell am broadcast -n com.skyagent/.DebugRun --es goal "$GOAL"
             [ -n "$PROBE" ] || sleep 8
             [ -n "$PROBE" ] || adb shell am broadcast -n com.skyagent/.DebugRun --es goal "$GOAL"
