@@ -105,7 +105,7 @@ object AgentController {
         val history = ArrayDeque<String>()
         var previous: List<Element>? = null
         var lastLanded = true
-        say("الهدف: $goal", speak = true)
+        say("الهدف: " + iso(goal), speak = true)
         delay(600) // let the keyboard close
 
         for (step in 1..MAX_STEPS) {
@@ -278,13 +278,13 @@ object AgentController {
     private fun describe(action: Action, service: AgentAccessibilityService): String = when (action.op) {
         "tap" -> {
             val label = service.label(action.id ?: -1).orEmpty().trim()
-            if (label.isEmpty()) "يدوس #${action.id}" else "يدوس «${label.take(40)}»"
+            if (label.isEmpty()) "يدوس " + iso("#${action.id}") else "يدوس «" + iso(label.take(40)) + "»"
         }
         "type" -> {
             val label = service.label(action.id ?: -1).orEmpty().trim()
-            if (label.isEmpty()) "يكتب في الخانة" else "يكتب في «${label.take(40)}»"
+            if (label.isEmpty()) "يكتب في الخانة" else "يكتب في «" + iso(label.take(40)) + "»"
         }
-        "open_app" -> "يفتح ${action.app}"
+        "open_app" -> "يفتح " + iso(action.app.orEmpty())
         "scroll" -> if (action.dir == "up") "يطلع لفوق" else "ينزل تحت"
         "back" -> "يرجع لورا"
         "home" -> "يروح للشاشة الرئيسية"

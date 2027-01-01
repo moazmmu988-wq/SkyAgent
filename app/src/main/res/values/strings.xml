@@ -2,9 +2,9 @@
 <resources>
     <string name="app_name">SkyAgent</string>
     <string name="a11y_desc">بيقرا الشاشة ويدوس أو يكتب بدالك، بس وقت ما يكون فيه هدف شغّال إنت بدأته. الموديل بيشتغل على التليفون ده.</string>
-    <string name="key_how">دوس Create API key، انسخ المفتاح وارجع. سكاي بيلقطه لوحده.</string>
+    <string name="key_how">دوس &#x2066;Create API key&#x2069;، انسخ المفتاح وارجع. سكاي بيلقطه لوحده.</string>
     <string name="model_title">الموديل المحلي</string>
-    <string name="import_model">استورد ملف موديل .gguf</string>
+    <string name="import_model">استورد ملف موديل &#x2066;.gguf&#x2069;</string>
     <string name="load_saved">حمّل الموديل المحفوظ</string>
     <string name="permissions_title">الأذونات</string>
     <string name="perm_accessibility">خدمة الوصول (Accessibility)</string>

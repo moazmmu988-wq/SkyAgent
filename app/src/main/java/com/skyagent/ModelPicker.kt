@@ -10,7 +10,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -42,11 +41,11 @@ fun ModelPicker(store: ModelStore) {
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             Text(
-                if (online) "تنزيل الموديلات شغّال: huggingface.co، ملفات الموديل بس"
+                if (online) "تنزيل الموديلات شغّال: " + iso("huggingface.co") + "، ملفات الموديل بس"
                 else "تنزيل الموديلات مقفول",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Switch(checked = online, onCheckedChange = { store.setOnline(it) })
+            SkyToggle(checked = online, onChange = { store.setOnline(it) })
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -57,21 +56,21 @@ fun ModelPicker(store: ModelStore) {
                 else "التعرّف الأونلاين مقفول: التعرّف بيفضل على التليفون",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Switch(checked = speechOnline, onCheckedChange = { store.setSpeechOnline(it) })
+            SkyToggle(checked = speechOnline, onChange = { store.setSpeechOnline(it) })
         }
         for (option in ModelCatalog.options) {
             val status = statuses[option.id] ?: ModelStore.Status(ModelStore.State.ABSENT)
             HorizontalDivider()
-            Text("${option.title} · ${option.tag}", style = MaterialTheme.typography.titleSmall)
+            Text(iso(option.title) + " · " + option.tag, style = MaterialTheme.typography.titleSmall)
             Text(
-                "مساحة ${ModelStore.gb(option.sizeBytes)} · " +
-                    "محتاج حوالي ${ModelStore.gb(option.ramBytes)} رام فاضية · ${option.license}",
+                "مساحة ${iso(ModelStore.gb(option.sizeBytes))} · " +
+                    "محتاج حوالي ${iso(ModelStore.gb(option.ramBytes))} رام فاضية · ${iso(option.license)}",
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(option.note, style = MaterialTheme.typography.bodySmall)
             if (freeRam > 0 && freeRam < option.ramBytes) {
                 Text(
-                    "التليفون فيه ${ModelStore.gb(freeRam)} فاضية دلوقتي، فالأغلب ده مش هيتحمّل. " +
+                    "التليفون فيه ${iso(ModelStore.gb(freeRam))} فاضية دلوقتي، فالأغلب ده مش هيتحمّل. " +
                         "بس ينفع تنزّله.",
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -87,8 +86,8 @@ fun ModelPicker(store: ModelStore) {
                 ModelStore.State.DOWNLOADING -> {
                     LinearProgressIndicator(progress = { status.fraction }, modifier = Modifier.fillMaxWidth())
                     Text(
-                        "${ModelStore.gb(status.bytes)} of ${ModelStore.gb(status.total)}" +
-                            " · ${(status.fraction * 100).toInt()}%",
+                        iso("${ModelStore.gb(status.bytes)} / ${ModelStore.gb(status.total)}") +
+                            " · " + iso("${(status.fraction * 100).toInt()}%"),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedButton(onClick = { store.cancel() }, modifier = Modifier.fillMaxWidth()) {
@@ -108,9 +107,9 @@ fun ModelPicker(store: ModelStore) {
                 ModelStore.State.ABSENT -> {
                     val resume = status.bytes > 0
                     Text(
-                        "لو نزّلته هيبقى فاضي ${ModelStore.gb(free - option.sizeBytes)} " +
-                            "من ${ModelStore.gb(free)} على التليفون. محتاج حوالي " +
-                            "${ModelStore.gb(maxOf(2L shl 30, option.sizeBytes + (300L shl 20)))} فاضية عشان يبدأ.",
+                        "لو نزّلته هيبقى فاضي ${iso(ModelStore.gb(free - option.sizeBytes))} " +
+                            "من ${iso(ModelStore.gb(free))} على التليفون. محتاج حوالي " +
+                            "${iso(ModelStore.gb(maxOf(2L shl 30, option.sizeBytes + (300L shl 20))))} فاضية عشان يبدأ.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Button(
@@ -121,8 +120,8 @@ fun ModelPicker(store: ModelStore) {
                         Text(
                             when {
                                 !online -> "افتح تنزيل الموديلات عشان تنزّله"
-                                resume -> "كمّل (${ModelStore.gb(status.bytes)} موجود خلاص)"
-                                else -> "نزّل ${ModelStore.gb(option.sizeBytes)}"
+                                resume -> "كمّل (" + iso(ModelStore.gb(status.bytes)) + " موجود خلاص)"
+                                else -> "نزّل " + iso(ModelStore.gb(option.sizeBytes))
                             }
                         )
                     }
