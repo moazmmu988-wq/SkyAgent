@@ -13,7 +13,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -33,8 +36,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -78,6 +83,7 @@ class MainActivity : ComponentActivity() {
             Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            CloudKey()
             Text(stringResource(R.string.model_title), style = MaterialTheme.typography.titleLarge)
             Text(status)
             Button({ pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) {
@@ -108,6 +114,100 @@ class MainActivity : ComponentActivity() {
                 enabled = accessibility && overlay && LlmEngine.ready,
                 modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(R.string.start_overlay)) }
+        }
+    }
+
+    /**
+     * The key screen, in their shape: four words at the top, one headline, the provider rows,
+     * one primary pill and a plain text button under it, and the honest footnote on the same
+     * screen. Theirs is the shape; the words are Egyptian, and the two providers we cannot
+     * serve yet are greyed rather than offered.
+     */
+    @Composable
+    private fun CloudKey() {
+        var typed by remember { mutableStateOf("") }
+        var asking by remember { mutableStateOf(false) }
+        var saved by remember { mutableStateOf(ApiKeyStore.has(this)) }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("المفتاح   الكلام   السماح   ابدأ", style = MaterialTheme.typography.labelLarge)
+            Text("عقل من جوجل، مجاني بحد يومي.\nبياخد دقيقة.", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                "دوس Create API key، انسخ المفتاح وارجع. سكاي بيلقطه لوحده.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            ProviderRow("Gemini", "مجاني، من جوجل", live = true)
+            ProviderRow("OpenRouter", "لسه مش متاح", live = false)
+            ProviderRow("ChatGPT", "لسه مش متاح", live = false)
+            Button(
+                onClick = {
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("افتح صفحة جوجل") }
+            if (saved) {
+                Text("المفتاح محفوظ", style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton({ ApiKeyStore.clear(this); saved = false }, Modifier.fillMaxWidth()) {
+                    Text("امسح المفتاح")
+                }
+            } else if (!asking) {
+                OutlinedButton({ asking = true }, Modifier.fillMaxWidth()) { Text("الصق المفتاح") }
+            } else {
+                OutlinedTextField(
+                    value = typed,
+                    onValueChange = { typed = it },
+                    label = { Text("المفتاح") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = {
+                        if (typed.isNotBlank()) {
+                            ApiKeyStore.save(this, typed)
+                            typed = ""
+                            asking = false
+                            saved = true
+                        }
+                    },
+                    enabled = typed.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("احفظ") }
+            }
+            Text(
+                "المفتاح محفوظ مشفّر على تليفونك، ومش بيتبعت لحد غير جوجل. في الخطة المجانية " +
+                    "جوجل ممكن تستخدم الكلام إنها تحسّن خدماتها.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+
+    /** One provider row: the live one is bone, the ones we cannot serve yet are greyed. */
+    @Composable
+    private fun ProviderRow(name: String, note: String, live: Boolean) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    if (live) androidx.compose.ui.graphics.Color(0xFFECEAE6)
+                    else androidx.compose.ui.graphics.Color(0xFF24272B),
+                    RoundedCornerShape(60.dp),
+                )
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                name,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (live) androidx.compose.ui.graphics.Color(0xFF0E0F11)
+                else androidx.compose.ui.graphics.Color(0xFF969AA1),
+            )
+            Text(
+                note,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (live) androidx.compose.ui.graphics.Color(0xFF5A5D63)
+                else androidx.compose.ui.graphics.Color(0xFF969AA1),
+            )
         }
     }
 
